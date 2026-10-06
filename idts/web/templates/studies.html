@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Studies · IDTS{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px">
+  <div>
+    <div style="font-size:18px;font-weight:600">Studies</div>
+    <div class="dim sm">A study is one dataset. Open it to queue experiments against that dataset.</div>
+  </div>
+  <a href="/studies/new" class="btnlink">New study</a>
+</div>
+
+{% if summaries %}
+<div class="cards">
+  {% for row in summaries %}
+  {% set st = row.study %}
+  <a class="card" href="/studies/{{ st.id }}/view">
+    <div class="row" style="justify-content:space-between;align-items:start;gap:8px">
+      <div style="min-width:0">
+        <div style="font-size:15px;font-weight:600">{{ st.name }}</div>
+        <div class="dim sm trunc">
+          {% if row.dataset %}{{ row.dataset.url.rsplit('/', 1)[-1] }}
+            {% if row.dataset.n_classes %} · {{ row.dataset.n_classes }} classes{% endif %}
+          {% else %}no dataset{% endif %}
+        </div>
+      </div>
+      <span class="badge s-{{ 'succeeded' if st.status.value=='done' else ('failed' if st.status.value=='failed' else 'running') }}">{{ st.status.value }}</span>
+    </div>
+
+    <div class="row" style="gap:20px;margin-top:12px;align-items:end">
+      <div>
+        <div class="dim sm">best mAP50-95</div>
+        <div style="font-size:19px;font-weight:600">
+          {{ '%.4f'|format(row.best_map50_95) if row.best_map50_95 is not none else '—' }}
+        </div>
+        {% if row.best_name %}<div class="dim sm">{{ row.best_name }}</div>{% endif %}
+      </div>
+      <div>
+        <div class="dim sm">experiments</div>
+        <div style="font-size:19px;font-weight:600">{{ row.n_experiments }}</div>
+        {% if row.active %}<div class="dim sm">{{ row.active }} in flight</div>{% endif %}
+      </div>
+    </div>
+
+    {% if row.counts %}
+    <div class="row sm" style="gap:8px;margin-top:10px">
+      {% for state, n in row.counts | dictsort %}
+        <span class="s-{{ state }}">{{ n }} {{ state }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if row.models %}
+    <div class="dim sm trunc" style="margin-top:6px">{{ row.models | join(', ') }}</div>
+    {% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel">
+  <p class="dim" style="margin:0 0 10px">No studies yet.</p>
+  <a href="/studies/new" class="btnlink">Create your first study</a>
+</div>
+{% endif %}
+{% endblock %}

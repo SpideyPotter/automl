@@ -1,0 +1,63 @@
+# The single GPU pod. Every run is exec'd into this one container.
+# IDTS creates it on demand and reuses it; deps under {{ mount }}/.local and
+# all run output persist on the shared volume across pod restarts.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ pod_name }}
+  labels:
+    app: idts-trainer
+{% for k, v in labels.items() %}
+    {{ k }}: {{ v }}
+{% endfor %}
+spec:
+  restartPolicy: Never
+  {% if run_as_user is not none %}
+  securityContext:
+    runAsUser: {{ run_as_user }}
+    runAsGroup: {{ run_as_group }}
+  {% endif %}
+  containers:
+    - name: trainer
+      image: {{ image }}
+      command: ["/bin/bash", "-c", "while true; do sleep 3600; done"]
+      workingDir: {{ mount }}
+      env:
+        - name: PYTHONUNBUFFERED
+          value: "1"
+        - name: PYTHONPATH
+          value: "{{ mount }}/.local/lib/python{{ pod_python }}/site-packages:{{ mount }}/.local/local/lib/python{{ pod_python }}/dist-packages:{{ mount }}/.local/lib/python{{ pod_python }}/dist-packages"
+        - name: PATH
+          value: "{{ mount }}/.local/bin:{{ mount }}/.local/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        - name: YOLO_CONFIG_DIR
+          value: "{{ mount }}/.cache/ultralytics"
+        - name: MPLCONFIGDIR
+          value: "{{ mount }}/.cache/matplotlib"
+      resources:
+        requests:
+          cpu: "{{ cpu }}"
+          memory: {{ memory }}
+          {{ gpu_resource }}: {{ gpu_count }}
+        limits:
+          cpu: "{{ cpu }}"
+          memory: {{ memory }}
+          {{ gpu_resource }}: {{ gpu_count }}
+      volumeMounts:
+        - name: storage
+          mountPath: {{ mount }}
+        - name: dshm
+          mountPath: /dev/shm
+  volumes:
+    - name: storage
+      {% if storage_kind == 'hostPath' %}
+      hostPath:
+        path: {{ host_path }}
+        type: Directory
+      {% else %}
+      persistentVolumeClaim:
+        claimName: {{ pvc_name }}
+      {% endif %}
+    - name: dshm
+      emptyDir:
+        medium: Memory
+        sizeLimit: {{ shm_size }}

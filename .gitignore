@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Runtime data: datasets, checkpoints, run output
+data/
+weights/
+studies/
+*.db
+
+# Pod-installed packages on the shared volume (~258M) and its caches
+.local/
+.cache/
+
+# Ultralytics writes here if a project dir is ever left unset
+runs/
+mlruns/
+
+# Local service state
+idts-api.log
+.idts.pid
+.env

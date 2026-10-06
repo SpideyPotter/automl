@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}New study · IDTS{% endblock %}
+{% block body %}
+<div class="dim sm" style="margin-bottom:10px"><a href="/">← Studies</a></div>
+<div class="panel" style="max-width:620px">
+  <h2>New study</h2>
+  <p class="dim sm" style="margin-top:0">
+    A study holds one dataset. You pick models afterwards, so every experiment in the
+    study shares a single download.
+  </p>
+  {% if error %}<div class="err" style="margin-bottom:10px">{{ error }}</div>{% endif %}
+  <form method="post" action="/ui/studies">
+    <label>Study name
+      <input name="name" required autofocus placeholder="african-wildlife baseline"
+             value="{{ form.name if form else '' }}">
+    </label>
+    <label>Dataset URL <span class="dim">(zip or tar archive, Roboflow, HuggingFace, Google Drive)</span>
+      <input name="dataset_url" placeholder="https://example.com/dataset.zip"
+             value="{{ form.dataset_url if form else '' }}">
+    </label>
+    {% if datasets %}
+    <label>…or reuse a dataset already downloaded
+      <select name="dataset_id">
+        <option value="">— download a new one —</option>
+        {% for d in datasets %}
+          <option value="{{ d.id }}">#{{ d.id }} · {{ d.url.rsplit('/', 1)[-1] }}
+            {% if d.n_classes %}· {{ d.n_classes }} classes{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <button type="submit">Create study</button>
+  </form>
+</div>
+{% endblock %}

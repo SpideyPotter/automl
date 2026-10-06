@@ -1,0 +1,51 @@
+[project]
+name = "idts"
+version = "0.1.0"
+description = "IDTS: YOLO study trainer - dataset link in, model comparison out"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlmodel>=0.0.22",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.12",
+    "httpx>=0.28",
+    "pyyaml>=6.0",
+    "kubernetes>=31.0",
+    "sse-starlette>=2.1",
+]
+
+[project.optional-dependencies]
+fetchers = ["gdown>=5.2", "roboflow>=1.1", "huggingface-hub>=0.26"]
+# v2 assistant. LiteLLM so the provider is one env var, not a code change.
+llm = ["litellm>=1.55", "tokenizers>=0.21"]
+dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8"]
+# Opt-in only, NOT needed for development: the stub trainer
+# (trainer/stub_train.py) exercises the whole control plane without torch.
+# The real trainer runs in the pod, where the NGC image supplies torch+CUDA.
+local-gpu = ["ultralytics>=8.3", "torch", "torchvision"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["idts"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }

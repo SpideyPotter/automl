@@ -1,0 +1,25 @@
+# In-house cluster: full GPUs, cluster-admin, PVC storage.
+# TODO: set gpu_count/concurrency once the box's GPU count is known.
+name: inhouse
+backend: k8s
+concurrency: 1
+batch_defaults:
+  default: 32           # MIG-sized defaults no longer apply; re-tune
+k8s:
+  namespace: idts
+  gpu_resource: nvidia.com/gpu
+  gpu_count: 1
+  image: nvcr.io/nvidia/pytorch:24.10-py3
+  required_labels: {}
+  cpu: "16"
+  memory: 48Gi
+  shm_size: 16Gi
+  run_as_user: null     # we own the box; root in-pod is fine
+  pod_python: "3.10"
+  mount_path: /workspace
+  storage_kind: pvc
+  pvc_name: idts-storage
+  auth: incluster       # rolebindings available, so run in-cluster
+  pod_name: idts-trainer
+  idle_shutdown: false
+  gpu_always_required: false

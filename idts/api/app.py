@@ -1,0 +1,631 @@
+"""FastAPI app: JSON API, SSE streams, and the HTML UI."""
+
+from __future__ import annotations
+
+import json
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlmodel import select
+from sse_starlette.sse import EventSourceResponse
+
+from idts.analysis import assistant
+from idts.analysis import report as analysis_report
+from idts.analysis import tools as analysis_tools
+from idts.api import service, streams
+from idts.core.config import get_settings
+from idts.core.db import Dataset, DatasetStatus, Run, Study, init_db, session
+from idts.core.schemas import (
+    ChatRequest,
+    DatasetCreate,
+    ExperimentCreate,
+    ModelConfig,
+    StudyCreate,
+)
+from idts.scheduler import Scheduler
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s %(message)s"
+)
+log = logging.getLogger("idts.api")
+
+scheduler: Scheduler | None = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global scheduler
+    init_db()
+    settings = get_settings()
+    scheduler = Scheduler()
+    scheduler.start()
+    log.info(
+        "IDTS up | profile=%s backend=%s concurrency=%d",
+        settings.profile_name,
+        scheduler.backend.name,
+        scheduler.profile.concurrency,
+    )
+    yield
+    scheduler.stop()
+
+
+app = FastAPI(title="IDTS", version="0.1.0", lifespan=lifespan)
+templates = Jinja2Templates(directory=str(get_settings().root / "idts" / "web" / "templates"))
+
+
+def _sched() -> Scheduler:
+    if scheduler is None:
+        raise HTTPException(503, "scheduler not started")
+    return scheduler
+
+
+# ---- health / introspection ---------------------------------------------
+@app.get("/healthz")
+def healthz():
+    s = _sched()
+    cap = s.last_capacity
+    return {
+        "ok": True,
+        "profile": get_settings().profile_name,
+        "backend": s.backend.name,
+        "concurrency": s.profile.concurrency,
+        "capacity": None
+        if cap is None
+        else {
+            "free": cap.free_slots,
+            "total": cap.total_slots,
+            "foreign_usage": cap.foreign_usage,
+        },
+        "scheduler_error": s.last_error,
+    }
+
+
+@app.post("/admin/setup")
+def admin_setup(force: bool = False):
+    """Run the one-time in-pod dependency install. Safe to call repeatedly."""
+    s = _sched()
+    backend = s.backend
+    if not hasattr(backend, "ensure_setup"):
+        return {"skipped": f"backend {backend.name} needs no setup"}
+    try:
+        return {"ok": True, "output": backend.ensure_setup(force=force)}
+    except Exception as exc:
+        raise HTTPException(500, f"setup failed: {exc}") from exc
+
+
+# ---- HTML pages -----------------------------------------------------------
+# Declared before the parameterised JSON routes: FastAPI matches in order, so
+# /studies/{study_id} would otherwise swallow /studies/new and fail to parse
+# "new" as an int.
+@app.get("/", response_class=HTMLResponse)
+def studies_page(request: Request):
+    """Landing page: pick a study, or create one."""
+    return templates.TemplateResponse(
+        request,
+        "studies.html",
+        {"summaries": service.study_summaries(), "health": healthz(), "nav": "studies"},
+    )
+
+
+@app.get("/studies/new", response_class=HTMLResponse)
+def new_study_page(request: Request, error: str | None = None):
+    with session() as s:
+        datasets = s.exec(
+            select(Dataset).where(Dataset.status == DatasetStatus.ready).order_by(Dataset.id.desc())
+        ).all()
+    return templates.TemplateResponse(
+        request,
+        "new_study.html",
+        {"datasets": datasets, "health": healthz(), "error": error, "nav": "studies"},
+    )
+
+
+@app.get("/datasets/view", response_class=HTMLResponse)
+def datasets_page(request: Request):
+    with session() as s:
+        datasets = s.exec(select(Dataset).order_by(Dataset.id.desc())).all()
+    return templates.TemplateResponse(
+        request,
+        "datasets.html",
+        {"datasets": datasets, "health": healthz(), "nav": "datasets"},
+    )
+
+
+# ---- datasets ------------------------------------------------------------
+@app.post("/datasets")
+def create_dataset(payload: DatasetCreate):
+    ds = service.register_dataset(payload.url, payload.source)
+    return {"id": ds.id, "status": ds.status, "url": ds.url, "source": ds.source}
+
+
+@app.get("/datasets")
+def list_datasets():
+    with session() as s:
+        return [
+            {
+                "id": d.id,
+                "url": d.url,
+                "source": d.source,
+                "status": d.status,
+                "n_classes": d.n_classes,
+                "error": d.error,
+            }
+            for d in s.exec(select(Dataset).order_by(Dataset.id.desc())).all()
+        ]
+
+
+@app.get("/datasets/{dataset_id}")
+def get_dataset(dataset_id: int):
+    with session() as s:
+        d = s.get(Dataset, dataset_id)
+        if not d:
+            raise HTTPException(404, "no such dataset")
+        return {
+            "id": d.id,
+            "url": d.url,
+            "source": d.source,
+            "status": d.status,
+            "path": d.path,
+            "n_classes": d.n_classes,
+            "class_names": d.class_names,
+            "stats": d.stats,
+            "error": d.error,
+        }
+
+
+# ---- studies -------------------------------------------------------------
+@app.post("/studies")
+def create_study(payload: StudyCreate):
+    try:
+        study = service.create_study(payload)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"id": study.id, "name": study.name, "status": study.status}
+
+
+@app.get("/studies")
+def list_studies():
+    with session() as s:
+        out = []
+        for st in s.exec(select(Study).order_by(Study.id.desc())).all():
+            runs = s.exec(select(Run).where(Run.study_id == st.id)).all()
+            out.append(
+                {
+                    "id": st.id,
+                    "name": st.name,
+                    "status": st.status,
+                    "dataset_id": st.dataset_id,
+                    "runs": len(runs),
+                    "created_at": st.created_at,
+                }
+            )
+        return out
+
+
+@app.get("/studies/{study_id}")
+def get_study(study_id: int):
+    try:
+        detail = service.study_detail(study_id, _sched().queue_positions())
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    st, ds = detail["study"], detail["dataset"]
+    return {
+        "study": {"id": st.id, "name": st.name, "status": st.status},
+        "dataset": {"id": ds.id, "url": ds.url, "status": ds.status, "stats": ds.stats}
+        if ds
+        else None,
+        "runs": [
+            {
+                "id": r.id,
+                "name": r.name,
+                "model": r.model,
+                "state": r.state,
+                "epochs_done": r.epochs_done,
+                "error": r.error,
+            }
+            for r in detail["runs"]
+        ],
+        "leaderboard": [r.model_dump() for r in detail["leaderboard"]],
+    }
+
+
+@app.post("/studies/{study_id}/experiments")
+def add_experiments(study_id: int, payload: ExperimentCreate):
+    """Queue more experiments against a study's existing dataset."""
+    try:
+        runs = service.add_experiments(study_id, payload.models)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"created": [{"id": r.id, "name": r.name, "model": r.model} for r in runs]}
+
+
+@app.get("/studies/{study_id}/leaderboard")
+def get_leaderboard(study_id: int):
+    return [r.model_dump() for r in service.leaderboard(study_id, _sched().queue_positions())]
+
+
+@app.get("/studies/{study_id}/report")
+def get_report(study_id: int):
+    """Deterministic study report: every number comes from the database."""
+    try:
+        rep = analysis_report.build(study_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {
+        "study_id": rep.study_id,
+        "study_name": rep.study_name,
+        "findings": [
+            {"kind": f.kind, "title": f.title, "detail": f.detail} for f in rep.findings
+        ],
+        "leaderboard": rep.leaderboard,
+        "dataset": rep.dataset,
+        "state": rep.state,
+        "convergence": {
+            str(rid): {
+                "verdict": c.verdict,
+                "detail": c.detail,
+                "best_epoch": c.best_epoch,
+                "best_value": c.best_value,
+                "final_value": c.final_value,
+                "epochs_past_best": c.epochs_past_best,
+                "notes": c.notes,
+            }
+            for rid, c in rep.convergence.items()
+        },
+    }
+
+
+@app.get("/assistant/status")
+def assistant_status():
+    """Whether the v2 assistant can run, and why not if it cannot."""
+    ok, why = assistant.available()
+    return {"available": ok, "detail": why, "model": get_settings().llm_model}
+
+
+@app.get("/assistant/models")
+def assistant_models():
+    """Models the configured key can actually use, from the provider itself."""
+    try:
+        return {"models": assistant.list_models()}
+    except assistant.AssistantUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@app.post("/studies/{study_id}/chat")
+def study_chat(study_id: int, payload: ChatRequest):
+    """Ask about one study. Numbers come from tools; the reply lists which."""
+    with session() as s:
+        if not s.get(Study, study_id):
+            raise HTTPException(404, "no such study")
+    try:
+        answer = assistant.ask(
+            study_id,
+            payload.question,
+            [t.model_dump() for t in payload.history],
+        )
+    except assistant.AssistantUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return {
+        "answer": answer.text,
+        "model": answer.model,
+        "steps": answer.steps,
+        "tool_calls": [
+            {"name": c.name, "arguments": c.arguments, "ok": c.ok, "error": c.error}
+            for c in answer.tool_calls
+        ],
+    }
+
+
+@app.get("/studies/{study_id}/compare")
+def compare(study_id: int, a: int, b: int):
+    """Metric deltas, the argument diff, and per-class movement between two runs."""
+    try:
+        return analysis_tools.compare_runs(a, b)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/runs/{run_id}/convergence")
+def run_convergence(run_id: int):
+    c = analysis_tools.convergence(run_id)
+    return {
+        "run_id": c.run_id,
+        "epochs": c.epochs,
+        "verdict": c.verdict,
+        "detail": c.detail,
+        "best_epoch": c.best_epoch,
+        "best_value": c.best_value,
+        "final_value": c.final_value,
+        "epochs_past_best": c.epochs_past_best,
+        "notes": c.notes,
+    }
+
+
+@app.post("/studies/{study_id}/cancel")
+def cancel_study(study_id: int):
+    return {"cancelled": _sched().cancel_study(study_id)}
+
+
+# ---- runs ----------------------------------------------------------------
+@app.get("/runs/{run_id}")
+def get_run(run_id: int):
+    try:
+        d = service.run_detail(run_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    r = d["run"]
+    diag = d["diagnosis"]
+    return {
+        "id": r.id,
+        "study_id": r.study_id,
+        "name": r.name,
+        "model": r.model,
+        "state": r.state,
+        "config": r.config,
+        "epochs_done": r.epochs_done,
+        "error": r.error,
+        "diagnosis": {"kind": diag.kind, "message": diag.message, "hint": diag.hint}
+        if diag
+        else None,
+        "metrics": {
+            "map50": r.map50,
+            "map50_95": r.map50_95,
+            "precision": r.precision,
+            "recall": r.recall,
+            "params": r.params,
+            "gflops": r.gflops,
+            "best_epoch": r.best_epoch,
+            "train_seconds": r.train_seconds,
+        },
+        "per_class": d["per_class"],
+        "provenance": d["provenance"],
+        "resolved_args": d["resolved_args"],
+        "artifacts": [a["path"] for a in d["artifacts"]],
+        "summary": d["summary"] or None,
+    }
+
+
+def _safe_run_file(run_id: int, rel: str) -> Path:
+    """Resolve a path inside one run directory, refusing anything outside it.
+
+    These paths come from URLs, so '..' and absolute paths must not escape the
+    run directory into the rest of the host filesystem.
+    """
+    with session() as s:
+        run = s.get(Run, run_id)
+        if not run:
+            raise HTTPException(404, "no such run")
+    base = run.dir().resolve()
+    target = (base / rel).resolve()
+    if not str(target).startswith(str(base) + "/"):
+        raise HTTPException(400, "path escapes the run directory")
+    if not target.is_file():
+        raise HTTPException(404, "no such artifact")
+    return target
+
+
+@app.get("/runs/{run_id}/artifacts")
+def list_run_artifacts(run_id: int):
+    try:
+        d = service.run_detail(run_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {"artifacts": d["artifacts"]}
+
+
+@app.get("/runs/{run_id}/artifact")
+def get_run_artifact(run_id: int, path: str):
+    """Serve a plot or image grid Ultralytics already wrote for this run."""
+    return FileResponse(_safe_run_file(run_id, path))
+
+
+@app.get("/runs/{run_id}/weights")
+def download_weights(run_id: int):
+    with session() as s:
+        run = s.get(Run, run_id)
+        if not run:
+            raise HTTPException(404, "no such run")
+    path = service.best_weights(run)
+    if not path:
+        raise HTTPException(404, "no best.pt for this run yet")
+    return FileResponse(path, filename=f"{run.name}-best.pt", media_type="application/octet-stream")
+
+
+@app.post("/runs/{run_id}/cancel")
+def cancel_run(run_id: int):
+    if not _sched().cancel_run(run_id):
+        raise HTTPException(409, "run already finished or does not exist")
+    return {"cancelled": run_id}
+
+
+@app.get("/runs/{run_id}/logs")
+def get_logs(run_id: int, tail: int = 500):
+    with session() as s:
+        r = s.get(Run, run_id)
+        if not r:
+            raise HTTPException(404, "no such run")
+    if not r.log_path.exists():
+        return {"lines": []}
+    lines = r.log_path.read_text(errors="replace").splitlines()
+    return {"lines": lines[-tail:]}
+
+
+@app.get("/runs/{run_id}/events")
+def get_events(run_id: int):
+    """Full metric history, for a page load before the SSE stream attaches."""
+    with session() as s:
+        r = s.get(Run, run_id)
+        if not r:
+            raise HTTPException(404, "no such run")
+    if not r.events_path.exists():
+        return {"events": []}
+    out = []
+    for line in r.events_path.read_text(errors="replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return {"events": out}
+
+
+@app.get("/runs/{run_id}/logs/stream")
+async def stream_logs(run_id: int):
+    return EventSourceResponse(streams.log_events(run_id))
+
+
+@app.get("/runs/{run_id}/metrics/stream")
+async def stream_metrics(run_id: int):
+    return EventSourceResponse(streams.metric_events(run_id))
+
+
+# ---- HTML UI -------------------------------------------------------------
+@app.post("/ui/studies")
+def ui_create_study(
+    name: str = Form(...),
+    dataset_url: str = Form(""),
+    dataset_id: str = Form(""),
+):
+    """Create an empty study. Experiments are added from the study page."""
+    try:
+        study = service.create_study(
+            StudyCreate(
+                name=name,
+                dataset_id=int(dataset_id) if dataset_id.strip() else None,
+                dataset=DatasetCreate(url=dataset_url.strip()) if dataset_url.strip() else None,
+            )
+        )
+    except ValueError as exc:
+        return RedirectResponse(
+            f"/studies/new?error={quote(str(exc))}", status_code=303
+        )
+    return RedirectResponse(f"/studies/{study.id}/view", status_code=303)
+
+
+def _opt_float(raw: str) -> float | None:
+    try:
+        return float(raw) if raw.strip() else None
+    except ValueError:
+        return None
+
+
+@app.post("/ui/studies/{study_id}/experiments")
+def ui_add_experiments(
+    study_id: int,
+    models: str = Form(...),
+    epochs: int = Form(50),
+    imgsz: int = Form(640),
+    pretrained: str = Form("on"),
+    batch: str = Form(""),
+    optimizer: str = Form(""),
+    lr0: str = Form(""),
+    patience: str = Form(""),
+    seed: str = Form(""),
+    mosaic: str = Form(""),
+    mixup: str = Form(""),
+    cos_lr: str = Form(""),
+):
+    """Form handler. `models` is comma or newline separated; one experiment each.
+
+    Blank advanced fields are omitted entirely rather than sent as defaults, so
+    Ultralytics' own defaults apply and the resolved args stay honest.
+    """
+    wanted = [m.strip() for m in models.replace("\n", ",").split(",") if m.strip()]
+    if not wanted:
+        raise HTTPException(400, "list at least one model")
+
+    extra: dict[str, object] = {}
+    if optimizer.strip():
+        extra["optimizer"] = optimizer.strip()
+    for field, raw in (("lr0", lr0), ("mosaic", mosaic), ("mixup", mixup)):
+        value = _opt_float(raw)
+        if value is not None:
+            extra[field] = value
+    for field, raw in (("patience", patience), ("seed", seed)):
+        if raw.strip().isdigit():
+            extra[field] = int(raw.strip())
+    if cos_lr == "on":
+        extra["cos_lr"] = True
+
+    batch_value = int(batch) if batch.strip().isdigit() else None
+    try:
+        service.add_experiments(
+            study_id,
+            [
+                ModelConfig(
+                    model=m,
+                    epochs=epochs,
+                    imgsz=imgsz,
+                    batch=batch_value,
+                    pretrained=(pretrained == "on"),
+                    args=extra,
+                )
+                for m in wanted
+            ],
+        )
+    except ValueError as exc:
+        return RedirectResponse(
+            f"/studies/{study_id}/view?error={quote(str(exc))}", status_code=303
+        )
+    return RedirectResponse(f"/studies/{study_id}/view", status_code=303)
+
+
+@app.get("/studies/{study_id}/report/view", response_class=HTMLResponse)
+def report_view(request: Request, study_id: int):
+    try:
+        rep = analysis_report.build(study_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    ok, why = assistant.available()
+    return templates.TemplateResponse(
+        request,
+        "report.html",
+        {
+            "rep": rep,
+            "health": healthz(),
+            "nav": "studies",
+            "assistant_ok": ok,
+            "assistant_detail": why,
+            "assistant_model": get_settings().llm_model,
+        },
+    )
+
+
+@app.get("/studies/{study_id}/view", response_class=HTMLResponse)
+def study_view(request: Request, study_id: int, error: str | None = None):
+    try:
+        detail = service.study_detail(study_id, _sched().queue_positions())
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return templates.TemplateResponse(
+        request,
+        "study.html",
+        {**detail, "health": healthz(), "error": error, "nav": "studies"},
+    )
+
+
+@app.get("/studies/{study_id}/queue", response_class=HTMLResponse)
+def study_queue_fragment(request: Request, study_id: int):
+    """HTMX polls this fragment, so the queue and leaderboard refresh without JS."""
+    detail = service.study_detail(study_id, _sched().queue_positions())
+    return templates.TemplateResponse(
+        request, "_queue.html", {**detail, "health": healthz()}
+    )
+
+
+@app.get("/runs/{run_id}/view", response_class=HTMLResponse)
+def run_view(request: Request, run_id: int):
+    try:
+        detail = service.run_detail(run_id)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return templates.TemplateResponse(
+        request, "run.html", {**detail, "health": healthz(), "nav": "studies"}
+    )

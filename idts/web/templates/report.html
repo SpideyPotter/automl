@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Report · {{ rep.study_name }} · IDTS{% endblock %}
+{% block body %}
+<div class="dim sm" style="margin-bottom:10px">
+  <a href="/">Studies</a> / <a href="/studies/{{ rep.study_id }}/view">{{ rep.study_name }}</a> / report
+</div>
+
+{% set headline = rep.of('headline') %}
+{% if headline %}
+<div class="panel">
+  {% for f in headline %}
+    <div style="font-size:17px;font-weight:600">{{ f.title }}</div>
+    <div class="dim" style="margin-top:4px">{{ f.detail }}</div>
+  {% endfor %}
+  <div class="dim sm" style="margin-top:10px">
+    Every figure below is read from the database and the run files — nothing is generated prose.
+  </div>
+</div>
+{% endif %}
+
+{% set findings = rep.of('finding') %}
+{% if findings %}
+<div class="panel">
+  <h2>What the numbers say</h2>
+  {% for f in findings %}
+  <div class="finding">
+    <div style="font-weight:600">{{ f.title }}</div>
+    <div class="dim sm">{{ f.detail }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% set cautions = rep.of('caution') %}
+{% if cautions %}
+<div class="panel">
+  <h2>Read with care</h2>
+  {% for f in cautions %}
+  <div class="finding warn">
+    <div style="font-weight:600">{{ f.title }}</div>
+    <div class="dim sm">{{ f.detail }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% set nexts = rep.of('next') %}
+{% if nexts %}
+<div class="panel">
+  <h2>What to try next</h2>
+  <ol style="margin:0;padding-left:20px">
+    {% for f in nexts %}<li style="margin-bottom:6px">{{ f.title }}</li>{% endfor %}
+  </ol>
+</div>
+{% endif %}
+
+{% if rep.leaderboard %}
+<div class="panel">
+  <h2>Experiments</h2>
+  <div style="overflow-x:auto">
+  <table>
+    <tr><th>Run</th><th>Model</th><th class="num">mAP50-95</th><th class="num">mAP/GFLOP</th>
+        <th class="num">GFLOPs</th><th class="num">Epochs</th><th>Curve</th></tr>
+    {% for row in rep.leaderboard %}
+    {% set c = rep.convergence.get(row.run_id) %}
+    <tr>
+      <td><a href="/runs/{{ row.run_id }}/view">{{ row.name }}</a></td>
+      <td class="dim">{{ row.model }}</td>
+      <td class="num"><b>{{ '%.4f'|format(row.map50_95) }}</b></td>
+      <td class="num">{{ '%.4f'|format(row.map_per_gflop) if row.map_per_gflop else '—' }}</td>
+      <td class="num">{{ row.gflops or '—' }}</td>
+      <td class="num">{{ row.epochs_done }}</td>
+      <td class="sm">
+        {% if c %}<span class="verdict v-{{ c.verdict }}">{{ c.verdict.replace('_', ' ') }}</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>Ask about this study</h2>
+  {% if assistant_ok %}
+  <p class="dim sm" style="margin-top:0">
+    Figures are looked up with the analysis tools, not generated — each answer lists
+    what it called. Model: {{ assistant_model }}.
+  </p>
+  <div id="chat"></div>
+  <form id="chatform" class="row" style="margin-top:10px;gap:8px">
+    <input id="q" placeholder="Which class is weakest, and is it a data problem?"
+           style="flex:1" autocomplete="off" required>
+    <button type="submit" id="send">Ask</button>
+  </form>
+  <div class="row sm" style="gap:10px;margin-top:8px;flex-wrap:wrap">
+    {% for s in ["Which model should I use and why?",
+                 "Did any run finish learning?",
+                 "Which classes are weakest?",
+                 "What should I run next?"] %}
+      <a href="#" class="chip" data-q="{{ s }}">{{ s }}</a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="note" style="margin-top:0">The assistant is not configured: {{ assistant_detail }}</p>
+  <p class="dim sm" style="margin-bottom:0">
+    Everything above is computed without an LLM and is unaffected.
+  </p>
+  {% endif %}
+</div>
+
+{% if rep.dataset %}
+<div class="panel">
+  <h2>Dataset</h2>
+  <dl class="kv">
+    <dt>archive</dt><dd>{{ rep.dataset.url.rsplit('/', 1)[-1] }}</dd>
+    <dt>source</dt><dd>{{ rep.dataset.source }}</dd>
+    <dt>train / val</dt><dd>{{ rep.dataset.train_images or '—' }} / {{ rep.dataset.val_images or '—' }} images</dd>
+    <dt>classes</dt><dd>{{ rep.dataset.n_classes or '—' }}{% if rep.dataset.class_names %} — {{ rep.dataset.class_names | join(', ') }}{% endif %}</dd>
+    <dt>boxes</dt><dd>{{ rep.dataset.total_boxes or '—' }}{% if rep.dataset.imbalance_ratio %} (imbalance {{ rep.dataset.imbalance_ratio }}×){% endif %}</dd>
+    {% if rep.dataset.box_size_share %}
+    <dt>box sizes</dt><dd>
+      {{ (100 * rep.dataset.box_size_share.small_lt_1pct)|round(0)|int }}% small ·
+      {{ (100 * rep.dataset.box_size_share.medium_1_to_9pct)|round(0)|int }}% medium ·
+      {{ (100 * rep.dataset.box_size_share.large_ge_9pct)|round(0)|int }}% large</dd>
+    {% endif %}
+  </dl>
+</div>
+{% endif %}
+{% endblock %}
+
+{% if assistant_ok %}
+<script>
+const STUDY = {{ rep.study_id }};
+const chat = document.getElementById('chat');
+const form = document.getElementById('chatform');
+const input = document.getElementById('q');
+const send = document.getElementById('send');
+const history = [];
+
+function bubble(role, text, cls) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + (cls || role);
+  d.textContent = text;
+  chat.appendChild(d);
+  return d;
+}
+
+function toolLine(calls) {
+  if (!calls.length) return;
+  const d = document.createElement('div');
+  d.className = 'tools';
+  d.textContent = 'looked up: ' + calls.map(c => {
+    const a = Object.entries(c.arguments || {}).map(([k, v]) => k + '=' + v).join(' ');
+    return c.name + (a ? '(' + a + ')' : '') + (c.ok ? '' : ' [failed]');
+  }).join(', ');
+  chat.appendChild(d);
+}
+
+async function ask(question) {
+  bubble('user', question);
+  history.push({role: 'user', content: question});
+  const pending = bubble('assistant', 'thinking…', 'pending');
+  send.disabled = input.disabled = true;
+  try {
+    const r = await fetch(`/studies/${STUDY}/chat`, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({question, history: history.slice(0, -1)})
+    });
+    const d = await r.json();
+    if (!r.ok) {
+      pending.textContent = d.detail || 'the assistant failed';
+      pending.className = 'msg err';
+    } else {
+      pending.textContent = d.answer;
+      pending.className = 'msg assistant';
+      toolLine(d.tool_calls || []);
+      history.push({role: 'assistant', content: d.answer});
+    }
+  } catch (e) {
+    pending.textContent = 'request failed: ' + e;
+    pending.className = 'msg err';
+  } finally {
+    send.disabled = input.disabled = false;
+    input.focus();
+    chat.scrollTop = chat.scrollHeight;
+  }
+}
+
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  ask(q);
+});
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', e => {
+  e.preventDefault();
+  ask(c.dataset.q);
+}));
+</script>
+{% endif %}

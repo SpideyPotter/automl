@@ -1,0 +1,10 @@
+# Installed by the POD's Python 3.10 into /workspace/.local, never by the
+# 3.12 control plane. torch comes from the NGC image; do not reinstall it.
+#
+# opencv: ultralytics pulls in non-headless opencv-python, which needs
+# libGL.so.1 (absent from the image). k8s/setup.sh reinstalls the headless
+# build afterwards so its cv2 wins. Keep both lines.
+ultralytics>=8.3.0
+numpy>=1.23,<2
+opencv-python-headless
+pyyaml

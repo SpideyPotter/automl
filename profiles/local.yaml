@@ -1,0 +1,7 @@
+# Dev loop: subprocess on this host. CPU-only smoke tests, no cluster involved.
+name: local
+backend: local
+concurrency: 1
+batch_defaults:
+  default: 4
+device: cpu

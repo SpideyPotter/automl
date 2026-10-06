@@ -1,0 +1,33 @@
+# DGX shared cluster: one MIG slice, Kyverno require-gpu, no rolebindings.
+name: dgx
+backend: k8s
+concurrency: 1          # one mig-2g.35gb slice in the whole quota
+batch_defaults:         # from AgriLab's MIG experience; re-tune on a full GPU
+  default: 16
+  n: 16
+  s: 16
+  m: 12
+  l: 8
+  x: 8
+k8s:
+  namespace: dgx-s-bmu-cse-230480-restricted
+  gpu_resource: nvidia.com/mig-2g.35gb
+  gpu_count: 1
+  image: bmu-headnode:9443/nvcr.io/nvidia/pytorch:24.10-py3
+  required_labels:
+    app.kubernetes.io/name: local-storage
+  cpu: "12"
+  memory: 24Gi
+  shm_size: 8Gi
+  run_as_user: 1051     # verified to pass admission; keeps pod output host-owned
+  run_as_group: 1051
+  pod_python: "3.10"    # image Python; NOT the 3.12 control plane
+  mount_path: /workspace
+  storage_kind: hostPath
+  host_path: /home/dgx-s-bmu-cse-230480/IDTS
+  auth: kubeconfig
+  pod_name: idts-trainer
+  idle_shutdown: false      # true releases the MIG slice when the queue drains
+  idle_shutdown_seconds: 1800
+  gpu_always_required: true   # Kyverno denies pods that request no GPU;
+                              # moot now that setup runs inside the GPU pod

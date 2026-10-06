@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Datasets · IDTS{% endblock %}
+{% block body %}
+<div style="font-size:18px;font-weight:600;margin-bottom:4px">Datasets</div>
+<div class="dim sm" style="margin-bottom:14px">
+  Cached by URL hash, so several studies over the same link cost one download.
+</div>
+<div class="panel">
+  <table>
+    <tr><th>#</th><th>Archive</th><th>Source</th><th>Status</th>
+        <th class="num">Classes</th><th class="num">Train</th><th class="num">Val</th><th class="num">Boxes</th></tr>
+    {% for d in datasets %}
+    {% set sp = (d.stats or {}).get('splits', {}) %}
+    <tr>
+      <td>{{ d.id }}</td>
+      <td class="trunc" title="{{ d.url }}">{{ d.url.rsplit('/', 1)[-1] }}</td>
+      <td class="dim">{{ d.source }}</td>
+      <td><span class="badge s-{{ 'succeeded' if d.status.value=='ready' else ('failed' if d.status.value=='failed' else 'running') }}">{{ d.status.value }}</span></td>
+      <td class="num">{{ d.n_classes or '—' }}</td>
+      <td class="num">{{ sp.get('train', {}).get('images', '—') }}</td>
+      <td class="num">{{ sp.get('val', {}).get('images', '—') }}</td>
+      <td class="num">{{ (d.stats or {}).get('total_boxes', '—') }}</td>
+    </tr>
+    {% if d.class_names %}
+    <tr><td></td><td colspan="7" class="dim sm">{{ d.class_names | join(', ') }}</td></tr>
+    {% endif %}
+    {% if d.error %}<tr><td></td><td colspan="7"><div class="err">{{ d.error }}</div></td></tr>{% endif %}
+    {% for w in (d.stats or {}).get('warnings', []) %}
+    <tr><td></td><td colspan="7"><p class="note" style="margin:0">⚠ {{ w }}</p></td></tr>
+    {% endfor %}
+    {% else %}
+    <tr><td colspan="8" class="dim">No datasets yet — they are created when you make a study.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}
