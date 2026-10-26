@@ -4,7 +4,7 @@ import shutil
 
 import pytest
 
-from idts.datasets.validate import DatasetError, validate
+from automl.datasets.validate import DatasetError, validate
 
 
 def test_docs_layout(dataset_factory):
@@ -171,3 +171,13 @@ def test_a_portable_data_yaml_is_left_untouched(dataset_factory):
     before = (root / "data.yaml").read_text()
     validate(root)
     assert (root / "data.yaml").read_text() == before
+
+
+def test_missing_validation_does_not_silently_use_test(dataset_factory):
+    root = dataset_factory(layout="roboflow")
+    (root / "valid").rename(root / "test")
+    with pytest.raises(DatasetError, match="test split is not used automatically") as error:
+        validate(root)
+    assert "../valid/images" in str(error.value)
+    assert "Found splits: train, test" in str(error.value)
+    assert not (root / "valid").exists()

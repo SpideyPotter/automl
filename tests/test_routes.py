@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from idts.api.app import app
+from automl.api.app import app
 
 
 def _paths() -> list[str]:

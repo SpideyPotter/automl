@@ -1,12 +1,12 @@
 # The single GPU pod. Every run is exec'd into this one container.
-# IDTS creates it on demand and reuses it; deps under {{ mount }}/.local and
+# AutoMl creates it on demand and reuses it; deps under {{ mount }}/.local and
 # all run output persist on the shared volume across pod restarts.
 apiVersion: v1
 kind: Pod
 metadata:
   name: {{ pod_name }}
   labels:
-    app: idts-trainer
+    app: automl-trainer
 {% for k, v in labels.items() %}
     {{ k }}: {{ v }}
 {% endfor %}

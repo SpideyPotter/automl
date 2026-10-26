@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}New study · AutoMl{% endblock %}
+{% block body %}
+<div class="breadcrumb"><a href="/">← Studies</a></div>
+<div style="max-width:640px">
+  <h1 class="page-title">New study</h1>
+  <p class="page-description" style="margin-bottom:32px">
+    A study holds one dataset. You pick models afterwards, so every experiment in the
+    study shares a single download.
+  </p>
+  {% if error %}<div class="err" style="margin-bottom:10px">{{ error }}</div>{% endif %}
+  <form method="post" action="/ui/studies">
+    <label>Study name
+      <input name="name" required autofocus placeholder="african-wildlife baseline"
+             value="{{ form.name if form else '' }}">
+    </label>
+    <label>Dataset URL <span class="dim">(zip or tar archive, Roboflow, HuggingFace, Google Drive)</span>
+      <input name="dataset_url" placeholder="https://example.com/dataset.zip"
+             value="{{ form.dataset_url if form else '' }}">
+    </label>
+    {% if datasets %}
+    <label>…or reuse a dataset already downloaded
+      <select name="dataset_id">
+        <option value="">— download a new one —</option>
+        {% for d in datasets %}
+          <option value="{{ d.id }}">#{{ d.id }} · {{ d.url.rsplit('/', 1)[-1] }}
+            {% if d.n_classes %}· {{ d.n_classes }} classes{% endif %}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    <div class="actions"><button type="submit">Create study</button><a class="ghost" href="/">Cancel</a></div>
+  </form>
+</div>
+{% endblock %}

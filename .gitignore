@@ -17,6 +17,15 @@ runs/
 mlruns/
 
 # Local service state
+automl-api.log
+.automl.pid
+.env
+
+# Scheduler ownership lock
+.scheduler.lock
+
+# Legacy local service state
 idts-api.log
 .idts.pid
-.env
+
+.dataset-repair.lock

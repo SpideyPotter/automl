@@ -9,17 +9,17 @@ from pathlib import Path
 
 import pytest
 
-from idts.core.profile import ClusterProfile
+from automl.core.profile import ClusterProfile
 
 
 @pytest.fixture
 def local_env(tmp_path, monkeypatch):
-    import idts.core.config as config
-    import idts.core.db as dbmod
+    import automl.core.config as config
+    import automl.core.db as dbmod
 
     config.get_settings.cache_clear()
-    monkeypatch.setenv("IDTS_ROOT", str(tmp_path))
-    monkeypatch.setenv("IDTS_DB_URL", f"sqlite:///{tmp_path}/t.db")
+    monkeypatch.setenv("AUTOML_ROOT", str(tmp_path))
+    monkeypatch.setenv("AUTOML_DB_URL", f"sqlite:///{tmp_path}/t.db")
     (tmp_path / "studies").mkdir(parents=True, exist_ok=True)
     dbmod._engine = None
     yield tmp_path
@@ -38,7 +38,7 @@ def test_zombie_child_does_not_hold_a_slot(local_env):
     until reaped, and os.kill(pid, 0) succeeds on zombies. Reading liveness
     alone kept capacity at 0 forever and deadlocked the queue after one run.
     """
-    from idts.backends.local import LocalBackend
+    from automl.backends.local import LocalBackend
 
     be = LocalBackend(_profile())
     run_dir = local_env / "studies" / "1" / "runs" / "1"
@@ -59,7 +59,7 @@ def test_zombie_child_does_not_hold_a_slot(local_env):
 
 def test_terminal_status_frees_the_slot(local_env):
     """Capacity trusts the trainer's own terminal marker over the process table."""
-    from idts.backends.local import LocalBackend
+    from automl.backends.local import LocalBackend
 
     be = LocalBackend(_profile())
     run_dir = local_env / "studies" / "1" / "runs" / "2"
@@ -72,7 +72,7 @@ def test_terminal_status_frees_the_slot(local_env):
 
 
 def test_live_run_occupies_the_slot(local_env):
-    from idts.backends.local import LocalBackend
+    from automl.backends.local import LocalBackend
 
     be = LocalBackend(_profile())
     run_dir = local_env / "studies" / "1" / "runs" / "3"
@@ -85,7 +85,7 @@ def test_live_run_occupies_the_slot(local_env):
 def test_missing_status_after_death_is_a_failure(local_env):
     """A trainer killed by the OOM killer writes no terminal marker; the run
     must fail with the log tail rather than hang."""
-    from idts.backends.local import LocalBackend
+    from automl.backends.local import LocalBackend
 
     be = LocalBackend(_profile())
     run_dir = local_env / "studies" / "1" / "runs" / "4"
@@ -101,9 +101,9 @@ def test_missing_status_after_death_is_a_failure(local_env):
 def test_k8s_profile_translates_host_paths_to_mount_paths():
     """A pod sees <mount>/studies/..., the host sees <root>/studies/...; getting
     this wrong makes the trainer open a path that does not exist in the pod."""
-    from idts.api.service import get_settings
-    from idts.core.db import Dataset, Run
-    from idts.scheduler import prepare_run_dir
+    from automl.api.service import get_settings
+    from automl.core.db import Dataset, Run
+    from automl.scheduler import prepare_run_dir
 
     profile = ClusterProfile.load("profiles/dgx.yaml")
     settings = get_settings()
@@ -128,8 +128,8 @@ def test_k8s_profile_translates_host_paths_to_mount_paths():
 
 
 def test_local_profile_keeps_host_paths():
-    from idts.core.db import Dataset, Run
-    from idts.scheduler import prepare_run_dir
+    from automl.core.db import Dataset, Run
+    from automl.scheduler import prepare_run_dir
 
     profile = ClusterProfile.load("profiles/local.yaml")
     run = Run(
@@ -154,7 +154,7 @@ def test_k8s_handle_resolves_the_right_run_dir(local_env, monkeypatch):
     """
     import json as _json
 
-    from idts.backends.k8s import K8sBackend
+    from automl.backends.k8s import K8sBackend
 
     profile = ClusterProfile.load("profiles/dgx.yaml")
     be = K8sBackend(profile)
@@ -176,11 +176,11 @@ def test_k8s_handle_resolves_the_right_run_dir(local_env, monkeypatch):
 
 
 def test_k8s_legacy_handle_still_parses(local_env):
-    from idts.backends.k8s import K8sBackend
+    from automl.backends.k8s import K8sBackend
 
     profile = ClusterProfile.load("profiles/dgx.yaml")
     be = K8sBackend(profile)
-    pod, study_id, run_id, pid = be._parse("idts-trainer:7:1234")
+    pod, study_id, run_id, pid = be._parse("automl-trainer:7:1234")
     assert (study_id, run_id, pid) == (None, 7, 1234)
-    pod, study_id, run_id, pid = be._parse("idts-trainer:4:7:1234")
+    pod, study_id, run_id, pid = be._parse("automl-trainer:4:7:1234")
     assert (study_id, run_id, pid) == (4, 7, 1234)

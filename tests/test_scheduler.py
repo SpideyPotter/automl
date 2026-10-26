@@ -12,8 +12,8 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlmodel import select
 
-from idts.backends.base import Capacity, StatusReport
-from idts.core.db import (
+from automl.backends.base import Capacity, StatusReport
+from automl.core.db import (
     Dataset,
     DatasetStatus,
     Run,
@@ -60,13 +60,13 @@ class FakeBackend:
 @pytest.fixture
 def db(tmp_path, monkeypatch):
     """Isolated SQLite + run tree per test."""
-    import idts.core.config as config
-    import idts.core.db as dbmod
+    import automl.core.config as config
+    import automl.core.db as dbmod
 
     config.get_settings.cache_clear()
-    monkeypatch.setenv("IDTS_ROOT", str(tmp_path))
-    monkeypatch.setenv("IDTS_DB_URL", f"sqlite:///{tmp_path}/t.db")
-    monkeypatch.setenv("IDTS_PROFILE_NAME", "local")
+    monkeypatch.setenv("AUTOML_ROOT", str(tmp_path))
+    monkeypatch.setenv("AUTOML_DB_URL", f"sqlite:///{tmp_path}/t.db")
+    monkeypatch.setenv("AUTOML_PROFILE_NAME", "local")
     (tmp_path / "profiles").mkdir(parents=True, exist_ok=True)
     (tmp_path / "profiles" / "local.yaml").write_text(
         "name: local\nbackend: local\nconcurrency: 1\ndevice: cpu\n"
@@ -112,8 +112,8 @@ def seed(models=("yolov8n.pt",), epochs=3):
 
 
 def make_scheduler(backend):
-    from idts.core.config import get_settings
-    from idts.scheduler import Scheduler
+    from automl.core.config import get_settings
+    from automl.scheduler import Scheduler
 
     return Scheduler(backend=backend, profile=get_settings().profile())
 
@@ -304,8 +304,8 @@ def test_study_with_an_unfetchable_checkpoint_is_rejected(db, monkeypatch):
     """A 404 from every release tag means the name is wrong. Queueing it anyway
     wastes the GPU and surfaces as a pod traceback minutes later.
     """
-    from idts.api import service
-    from idts.core.schemas import ModelConfig, StudyCreate
+    from automl.api import service
+    from automl.core.schemas import ModelConfig, StudyCreate
 
     seed()  # create_study checks the dataset before the checkpoints
     monkeypatch.setattr(
@@ -321,7 +321,7 @@ def test_study_with_an_unfetchable_checkpoint_is_rejected(db, monkeypatch):
 def test_architecture_yaml_needs_no_download(db, monkeypatch):
     """A .yaml is built from scratch, so there is nothing to prefetch and the
     fail-fast check must not block it."""
-    from idts.api import service
+    from automl.api import service
 
     assert service.weights.ensure_for_models(["yolov8n.yaml"]) == {}
 
@@ -356,7 +356,7 @@ def test_handle_is_committed_before_the_next_submit(db):
 
 def test_a_queued_run_with_a_live_trainer_is_not_resubmitted(db, monkeypatch):
     """The backstop: if an earlier submission left a trainer running, adopt it."""
-    from idts.backends.base import StatusReport
+    from automl.backends.base import StatusReport
 
     seed()
     be = FakeBackend()

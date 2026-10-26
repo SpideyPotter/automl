@@ -26,7 +26,7 @@ k8s:
   storage_kind: hostPath
   host_path: /home/dgx-s-bmu-cse-230480/IDTS
   auth: kubeconfig
-  pod_name: idts-trainer
+  pod_name: automl-trainer
   idle_shutdown: false      # true releases the MIG slice when the queue drains
   idle_shutdown_seconds: 1800
   gpu_always_required: true   # Kyverno denies pods that request no GPU;

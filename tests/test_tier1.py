@@ -7,8 +7,8 @@ import json
 import pytest
 from sqlmodel import select
 
-from idts.core.db import Run, RunState, Study, StudyStatus, session
-from idts.core.failures import classify, summarise
+from automl.core.db import Run, RunState, Study, StudyStatus, session
+from automl.core.failures import classify, summarise
 from tests.test_scheduler import FakeBackend, db, make_scheduler, seed  # noqa: F401
 
 
@@ -52,7 +52,7 @@ class TestFailureDiagnosis:
 
 class TestCostMetrics:
     def test_cost_columns_are_derived(self, db):
-        from idts.api.service import leaderboard
+        from automl.api.service import leaderboard
 
         study_id = seed(models=("yolov8n.pt",))
         with session() as s:
@@ -76,7 +76,7 @@ class TestCostMetrics:
     def test_missing_inputs_leave_cost_columns_empty(self, db):
         """A queued run has no metrics; the columns must be None, not zero,
         so the UI shows a dash instead of claiming 0 efficiency."""
-        from idts.api.service import leaderboard
+        from automl.api.service import leaderboard
 
         study_id = seed()
         row = leaderboard(study_id)[0]
@@ -84,7 +84,7 @@ class TestCostMetrics:
         assert row.minutes is None
 
     def test_unfinished_runs_sort_last(self, db):
-        from idts.api.service import leaderboard
+        from automl.api.service import leaderboard
 
         study_id = seed(models=("a.pt", "b.pt"))
         with session() as s:
@@ -123,7 +123,7 @@ class TestSelfHealing:
         """The scheduler and an API cancel run in different threads. Polling
         used to clobber the cancel and report the run as succeeded.
         """
-        from idts.backends.base import StatusReport
+        from automl.backends.base import StatusReport
 
         seed()
         be = FakeBackend()
@@ -154,14 +154,14 @@ class TestQueuePosition:
 
 class TestArtifactSafety:
     @pytest.mark.parametrize(
-        "bad", ["../../../../etc/passwd", "/etc/passwd", "ultralytics/../../../idts.db", "../"]
+        "bad", ["../../../../etc/passwd", "/etc/passwd", "ultralytics/../../../automl.db", "../"]
     )
     def test_paths_cannot_escape_the_run_directory(self, db, bad):
         """Artifact paths arrive from URLs, so traversal must be refused
         before anything touches the filesystem."""
         from fastapi import HTTPException
 
-        from idts.api.app import _safe_run_file
+        from automl.api.app import _safe_run_file
 
         seed()
         with session() as s:
@@ -173,7 +173,7 @@ class TestArtifactSafety:
         assert exc.value.status_code in (400, 404)
 
     def test_a_real_artifact_inside_the_run_dir_resolves(self, db):
-        from idts.api.app import _safe_run_file
+        from automl.api.app import _safe_run_file
 
         seed()
         with session() as s:
@@ -188,7 +188,7 @@ class TestArtifactSafety:
 
 class TestArtifactListing:
     def test_listing_is_ordered_and_deduplicated(self, db):
-        from idts.api.service import list_artifacts
+        from automl.api.service import list_artifacts
 
         seed()
         with session() as s:

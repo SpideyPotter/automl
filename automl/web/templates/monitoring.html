@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Monitoring · AutoMl{% endblock %}
+{% block body %}
+<h1 class="page-title">Monitoring</h1>
+<p class="page-description">Track experiments, queue states, and training capacity with Grafana and Prometheus.</p>
+<section>
+  <h2>Grafana</h2>
+  <p>The AutoMl Overview dashboard shows experiment and dataset counts, scheduler errors, and available training slots.</p>
+  <p><a href="{{ grafana_url }}" target="_blank" rel="noopener noreferrer">Open Grafana dashboard ↗</a></p>
+</section>
+<section>
+  <h2>Prometheus</h2>
+  <p>Explore collected metrics and check the AutoMl scrape target.</p>
+  <p><a href="{{ prometheus_url }}" target="_blank" rel="noopener noreferrer">Open Prometheus ↗</a> · <a href="/metrics">View API metrics</a></p>
+</section>
+<section>
+  <h2>Connect monitoring</h2>
+  <p>Grafana and Prometheus must be running separately. On the Linux host running Docker, start them from the project directory:</p>
+  <pre><code>export GRAFANA_ADMIN_PASSWORD='choose-a-strong-password'
+docker compose -f monitoring/compose.yaml up -d</code></pre>
+  <p>Sign in to Grafana as <code>admin</code> with the password you chose. If the API runs inside a pod, forward its port 8000 to this host so Prometheus can collect metrics.</p>
+  <p>For access from your Mac, keep this command running in a Mac terminal, then use the links above:</p>
+  <pre><code>ssh -N -o ExitOnForwardFailure=yes -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 dgx</code></pre>
+  <p class="dim">Metrics describe the control plane. GPU utilization and memory require a separate GPU exporter.</p>
+</section>
+{% endblock %}

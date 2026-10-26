@@ -6,7 +6,7 @@ trainer/train.py - config.yaml in, train.log / events.jsonl / summary.json /
 status.json out - so the scheduler, SSE streaming, leaderboard and UI can be
 developed and tested on the login host while the real trainer runs in the pod.
 
-Select it with IDTS_TRAINER=stub.
+Select it with AUTOML_TRAINER=stub.
 """
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ def main() -> int:
     cfg = yaml.safe_load((run_dir / "config.yaml").read_text())
     args = cfg.get("train_args", {})
     epochs = int(args.get("epochs", 5))
-    delay = float(os.environ.get("IDTS_STUB_EPOCH_SECONDS", "0.4"))
-    fail_at = os.environ.get("IDTS_STUB_FAIL_AT_EPOCH")
+    delay = float(os.environ.get("AUTOML_STUB_EPOCH_SECONDS", "0.4"))
+    fail_at = os.environ.get("AUTOML_STUB_FAIL_AT_EPOCH")
     started = time.time()
 
     (run_dir / "status.json").write_text(json.dumps({"state": "running", "pid": os.getpid()}))

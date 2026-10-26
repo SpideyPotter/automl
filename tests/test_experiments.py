@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from sqlmodel import select
 
-from idts.api import service
-from idts.core.db import Dataset, DatasetStatus, Run, RunState, Study, StudyStatus, session
-from idts.core.schemas import ModelConfig, StudyCreate
+from automl.api import service
+from automl.core.db import Dataset, DatasetStatus, Run, RunState, Study, StudyStatus, session
+from automl.core.schemas import ModelConfig, StudyCreate
 from tests.test_scheduler import FakeBackend, db, make_scheduler, seed  # noqa: F401
 
 

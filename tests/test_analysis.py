@@ -11,9 +11,9 @@ import json
 import pytest
 from sqlmodel import select
 
-from idts.analysis import report as report_mod
-from idts.analysis import tools
-from idts.core.db import Dataset, Run, RunState, session
+from automl.analysis import report as report_mod
+from automl.analysis import tools
+from automl.core.db import Dataset, Run, RunState, session
 from tests.test_scheduler import db, seed  # noqa: F401
 
 

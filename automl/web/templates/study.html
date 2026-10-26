@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}{{ study.name }} · AutoMl{% endblock %}
+{% block body %}
+<div id="study-content" {% if dataset and dataset.status.value in ('pending', 'fetching', 'validating') %}
+  hx-get="/studies/{{ study.id }}/view" hx-trigger="every 4s" hx-select="#study-content"
+  hx-swap="outerHTML" {% endif %}>
+<div class="breadcrumb"><a href="/">← Studies</a></div>
+{% if error %}<div class="err" style="margin-bottom:12px">{{ error }}</div>{% endif %}
+<div class="panel page-overview">
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <h2 style="margin-bottom:4px">Study #{{ study.id }}</h2>
+      <h1 class="page-title">{{ study.name }}</h1>
+      <div style="color:var(--dim);font-size:12px">
+        status <span class="badge s-{{ 'succeeded' if study.status.value=='done' else ('failed' if study.status.value=='failed' else 'running') }}">{{ study.status.value }}</span>
+        {% if dataset %} · dataset #{{ dataset.id }} ({% if dataset.n_classes is not none %}{{ dataset.n_classes }} classes, {% endif %}{{ dataset.status.value }}){% endif %}
+      </div>
+    </div>
+    <div class="row">
+      <a class="ghost" href="/studies/{{ study.id }}/report/view">View report</a>
+      <form method="post" action="/studies/{{ study.id }}/cancel">
+        <button class="ghost danger" type="submit">Cancel study</button>
+      </form>
+    </div>
+  </div>
+  {% if dataset and dataset.stats %}
+  {% set sp = dataset.stats.get('splits', {}) %}
+  <div style="margin-top:10px;color:var(--dim);font-size:12px">
+    {% for name, info in sp.items() %}
+      <b>{{ name }}</b> {{ info.images }} imgs{% if info.background_only %}, {{ info.background_only }} bg-only{% endif %}{% if info.missing_labels %}, <span style="color:var(--warn)">{{ info.missing_labels }} missing labels</span>{% endif %} ·
+    {% endfor %}
+    {{ dataset.stats.get('total_boxes', 0) }} boxes
+    {% if dataset.stats.get('imbalance_ratio') %} · imbalance {{ dataset.stats.imbalance_ratio }}×{% endif %}
+    {% if dataset.stats.get('box_size_share') %} · small objects {{ (100 * dataset.stats.box_size_share.small_lt_1pct)|round(1) }}%{% endif %}
+  </div>
+  {% for w in dataset.stats.get('warnings', []) %}<p class="note">⚠ {{ w }}</p>{% endfor %}
+  {% endif %}
+</div>
+
+{% if dataset and dataset.status.value == 'failed' %}
+<section class="panel dataset-issue" role="alert" aria-labelledby="dataset-issue-title">
+  {% if dataset_repair %}
+  <h2 id="dataset-issue-title">Validation images are missing</h2>
+  <p>We found <strong>{{ dataset_repair.train_count }} training images</strong> and
+    <strong>{{ dataset_repair.test_count }} test images</strong>, but no usable validation split.
+    Training needs validation images to measure accuracy. Choose how to prepare them.</p>
+  <form method="post" action="/ui/studies/{{ study.id }}/repair-dataset">
+    <fieldset class="validation-choices">
+      <legend>Choose a validation source</legend>
+      <label class="validation-choice">
+        <input type="radio" name="strategy" value="split_train" required
+          {% if dataset_repair.can_split_train %}checked{% else %}disabled{% endif %}>
+        <span>
+          <strong>Create 80/20 split <span class="recommendation">Recommended</span></strong>
+          <span class="choice-description">{{ dataset_repair.remaining_train_count }} training images ·
+            {{ dataset_repair.val_count }} validation images · {{ dataset_repair.test_count }} test images preserved.</span>
+          <span class="choice-description">Reproducible random split. Related images, such as video frames,
+            may need a custom split to avoid overlap.</span>
+        </span>
+      </label>
+      <label class="validation-choice">
+        <input type="radio" name="strategy" value="use_test" required
+          {% if not dataset_repair.can_use_test %}disabled{% elif not dataset_repair.can_split_train %}checked{% endif %}>
+        <span>
+          <strong>Use test images for validation</strong>
+          <span class="choice-description">Keep all {{ dataset_repair.train_count }} training images and use
+            {{ dataset_repair.test_count }} test images for validation.</span>
+          <span class="choice-description">There will be no independent test set left.
+            Validation scores cannot be reported as final test performance.</span>
+        </span>
+      </label>
+    </fieldset>
+    <div class="actions"><button type="submit">Apply validation choice</button></div>
+  </form>
+  <p class="dim sm">Either choice creates a separate dataset copy for this study.
+    The original dataset and other studies stay unchanged. You can also create a new
+    study with a corrected dataset export.</p>
+  {% else %}
+  <h2 id="dataset-issue-title">Dataset preparation failed</h2>
+  <p>Training is blocked until the dataset is ready. Check the details below and
+    create a new study with a corrected export.</p>
+  {% endif %}
+  <details><summary>Dataset error details</summary><pre class="err">{{ dataset.error }}</pre></details>
+</section>
+{% endif %}
+
+<details class="panel experiment-composer" {% if error or (not runs and dataset and dataset.status.value == 'ready') %}open{% endif %}>
+  <summary>New experiment</summary>
+  {% if dataset and dataset.status.value != 'ready' %}
+    <p class="note">Dataset is {{ dataset.status.value }} — resolve dataset preparation before adding experiments.</p>
+  {% endif %}
+  <form class="experiment-form" method="post" action="/ui/studies/{{ study.id }}/experiments">
+    <fieldset class="experiment-fields" {% if not dataset or dataset.status.value != 'ready' %}disabled{% endif %}>
+    <label>Model
+      <select name="models" required>
+        {% for family, models in model_groups.items() %}
+        <optgroup label="{{ family }}">
+          {% for model in models %}<option value="{{ model }}" {% if model == 'yolo11n.pt' %}selected{% endif %}>{{ model }}</option>{% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+    </label>
+    <p class="dim sm">Choose a registered detection model. YOLO v10 uses the full prefix, for example yolov10s.pt.</p>
+    <div class="row">
+      <label style="flex:1">Epochs <input name="epochs" type="number" value="50" min="1"></label>
+      <label style="flex:1">Image size <input name="imgsz" type="number" value="640" min="32" step="32"></label>
+      <label style="flex:1">Weights
+        <select name="pretrained"><option value="on">COCO pretrained</option><option value="">from scratch</option></select>
+      </label>
+    </div>
+    <details>
+      <summary class="dim sm" style="cursor:pointer">Customize parameters</summary>
+      <div class="row" style="margin-top:10px">
+        <label style="flex:1">Batch <input name="batch" type="number" min="1" placeholder="auto by model scale"></label>
+        <label style="flex:1">Optimizer
+          <select name="optimizer">
+            <option value="">default (auto)</option>
+            <option value="SGD">SGD</option><option value="Adam">Adam</option>
+            <option value="AdamW">AdamW</option><option value="RMSProp">RMSProp</option>
+          </select>
+        </label>
+        <label style="flex:1">lr0 <input name="lr0" placeholder="default"></label>
+        <label style="flex:1">Patience <input name="patience" type="number" min="1" placeholder="default"></label>
+      </div>
+      <div class="row">
+        <label style="flex:1">Seed <input name="seed" type="number" placeholder="0"></label>
+        <label style="flex:1">Mosaic <input name="mosaic" placeholder="default 1.0"></label>
+        <label style="flex:1">Mixup <input name="mixup" placeholder="default 0.0"></label>
+        <label style="flex:1">Cosine LR
+          <select name="cos_lr"><option value="">off</option><option value="on">on</option></select>
+        </label>
+      </div>
+      <p class="dim sm">Blank fields use the training engine's defaults. Torchvision and RT-DETR default to batch 2;
+        YOLO uses the profile batch size. Mosaic and mixup apply to YOLO only.</p>
+    </details>
+    <div class="actions"><button type="submit">Queue experiment</button></div>
+    </fieldset>
+    <p class="experiment-feedback" role="status" aria-live="polite" hidden></p>
+  </form>
+</details>
+
+{# Poll while anything is still moving; stop once every run is terminal. #}
+<div {% if study.status.value in ('pending','running') %}
+       hx-get="/studies/{{ study.id }}/queue" hx-trigger="every 4s" hx-swap="innerHTML"
+     {% endif %}>
+  {% include "_queue.html" %}
+</div>
+</div>
+<script>
+document.addEventListener('submit', async function(event) {
+  const form = event.target;
+  if (!form.matches('.experiment-form')) return;
+  event.preventDefault();
+  if (form.dataset.submitting) return;
+  const button = form.querySelector('button[type="submit"]');
+  const feedback = form.querySelector('.experiment-feedback');
+  const payload = new FormData(form);
+  form.dataset.submitting = 'true';
+  button.disabled = true;
+  button.textContent = 'Preparing experiment…';
+  feedback.hidden = false;
+  feedback.className = 'experiment-feedback dim';
+  feedback.textContent = 'Checking model weights. Downloads may take a moment.';
+  try {
+    const response = await fetch(form.action, {
+      method: 'POST', body: payload, headers: {'Accept': 'application/json'}
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(typeof result.detail === 'string' ? result.detail : 'Check the experiment parameters and try again.');
+    }
+    window.location.assign(result.url);
+  } catch (error) {
+    feedback.className = 'experiment-feedback err';
+    feedback.textContent = error.message || 'Connection failed. Check the experiment queue before retrying.';
+    form.closest('details').open = true;
+  } finally {
+    delete form.dataset.submitting;
+    button.disabled = false;
+    button.textContent = 'Queue experiment';
+  }
+});
+</script>
+{% endblock %}

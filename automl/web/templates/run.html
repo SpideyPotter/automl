@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}{{ run.name }} · AutoMl{% endblock %}
+{% block body %}
+<div class="panel page-overview">
+  <div class="dim sm"><a href="/studies/{{ run.study_id }}/view">← {{ study.name }}</a></div>
+  <div class="row" style="justify-content:space-between;margin-top:6px">
+    <div>
+      <h1 class="page-title">{{ run.name }}</h1>
+      <div class="dim sm">
+        {{ run.model }} · <span class="badge s-{{ run.state.value }}">{{ run.state.value }}</span>
+        · <span id="prog">{{ run.epochs_done }}</span>/{{ run.config.get('train_args',{}).get('epochs','?') }} epochs
+        {% if summary.get('train_seconds') %} · {{ (summary.train_seconds / 60)|round(1) }} min{% endif %}
+      </div>
+    </div>
+    <div class="row">
+      {% if artifacts or summary %}
+        <a class="ghost" href="/runs/{{ run.id }}/weights"
+           >Download best.pt</a>
+      {% endif %}
+      {% if run.state.value in ('queued','submitted','running') %}
+      <form method="post" action="/runs/{{ run.id }}/cancel"><button class="ghost danger">Cancel run</button></form>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if run.error %}
+    <div class="err" style="margin-top:10px">
+      {% if diagnosis %}<b>{{ diagnosis.message }}</b>{% else %}{{ run.error.splitlines()[0] }}{% endif %}
+    </div>
+    {% if diagnosis and diagnosis.hint %}<div class="hint">{{ diagnosis.hint }}</div>{% endif %}
+    <details style="margin-top:8px">
+      <summary class="dim sm" style="cursor:pointer">raw error and backend diagnostics</summary>
+      <pre class="log" style="height:200px;margin-top:6px">{{ run.error }}</pre>
+    </details>
+  {% endif %}
+</div>
+
+{% if summary.get('metrics') %}
+<div class="panel">
+  <h2>Result</h2>
+  <div class="row" style="gap:28px">
+    {% set m = summary.metrics %}
+    {% for label, key, fmt in [('mAP50-95','map50_95','%.4f'), ('mAP50','map50','%.4f'),
+                               ('precision','precision','%.3f'), ('recall','recall','%.3f')] %}
+      {% if m.get(key) is not none %}
+      <div><div class="dim sm">{{ label }}</div><div style="font-size:20px;font-weight:600">{{ fmt|format(m[key]) }}</div></div>
+      {% endif %}
+    {% endfor %}
+    {% if summary.get('params') %}
+    <div><div class="dim sm">params</div><div style="font-size:20px;font-weight:600">{{ '{:,}'.format(summary.params) }}</div></div>
+    {% endif %}
+    {% if summary.get('gflops') %}
+    <div><div class="dim sm">GFLOPs</div><div style="font-size:20px;font-weight:600">{{ summary.gflops }}</div></div>
+    {% endif %}
+    {% if summary.get('best_epoch') %}
+    <div><div class="dim sm">best epoch</div><div style="font-size:20px;font-weight:600">{{ summary.best_epoch }}</div></div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<div class="grid2">
+  <div class="panel"><h2>Loss</h2><canvas id="lossChart" height="190"></canvas></div>
+  <div class="panel"><h2>mAP / precision / recall</h2><canvas id="mapChart" height="190"></canvas></div>
+</div>
+
+{% if per_class %}
+<div class="panel">
+  <h2>Per-class AP <span class="sub">— where the model is actually weak</span></h2>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable results table">
+  <table>
+    <tr><th>Class</th><th class="num">Instances</th><th class="num">P</th><th class="num">R</th>
+        <th class="num">AP50</th><th class="num">AP50-95</th></tr>
+    {% for c in per_class | sort(attribute='map50_95') %}
+    <tr>
+      <td>{{ c['class'] }}</td>
+      <td class="num dim">{{ c.get('instances', '—') }}</td>
+      <td class="num">{{ '%.3f'|format(c.precision) if c.get('precision') is not none else '—' }}</td>
+      <td class="num">{{ '%.3f'|format(c.recall) if c.get('recall') is not none else '—' }}</td>
+      <td class="num">{{ '%.4f'|format(c.map50) if c.get('map50') is not none else '—' }}</td>
+      <td class="num"><b>{{ '%.4f'|format(c.map50_95) if c.get('map50_95') is not none else '—' }}</b></td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p class="dim sm" style="margin-bottom:0">Sorted weakest first. Compare instance counts before reading a low AP as a model problem.</p>
+</div>
+{% endif %}
+
+{% if artifacts %}
+<div class="panel">
+  <h2>Plots <span class="sub">— written by Ultralytics for this run</span></h2>
+  <div class="gallery">
+    {% for a in artifacts %}
+    <figure>
+      <a href="/runs/{{ run.id }}/artifact?path={{ a.path|urlencode }}" target="_blank">
+        <img src="/runs/{{ run.id }}/artifact?path={{ a.path|urlencode }}" alt="{{ a.label }}" loading="lazy">
+      </a>
+      <figcaption>{{ a.label }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="panel">
+  <h2>Provenance <span class="sub">— what produced this number</span></h2>
+  <div class="grid2">
+    <dl class="kv">
+      <dt>dataset</dt><dd>{{ provenance.dataset_url or '—' }}</dd>
+      <dt>dataset hash</dt><dd>{{ provenance.dataset_hash or '—' }}</dd>
+      <dt>training engine</dt><dd>{{ provenance.engine or 'ultralytics' }}</dd>
+      <dt>model family</dt><dd>{{ provenance.family or 'yolo' }}</dd>
+      <dt>task</dt><dd>Object detection</dd>
+      <dt>weights</dt><dd>{{ provenance.weights or run.model }}</dd>
+      <dt>seed</dt><dd>{{ provenance.seed if provenance.seed is not none else '—' }}</dd>
+      <dt>profile</dt><dd>{{ provenance.profile }}</dd>
+      <dt>image</dt><dd style="word-break:break-all">{{ provenance.image }}</dd>
+    </dl>
+    <div>
+      <details>
+        <summary class="dim sm" style="cursor:pointer">fully resolved training arguments ({{ resolved_args|length }})</summary>
+        <dl class="kv" style="margin-top:8px">
+          {% for k, v in resolved_args | dictsort %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
+        </dl>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Training log</h2>
+  <pre class="log" id="log">connecting…</pre>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const RUN_ID = {{ run.id }};
+const TERMINAL = ["succeeded","failed","cancelled"];
+const dim = getComputedStyle(document.documentElement).getPropertyValue('--dim').trim();
+const line = getComputedStyle(document.documentElement).getPropertyValue('--line').trim();
+
+function mkChart(id, series) {
+  return new Chart(document.getElementById(id), {
+    type: 'line',
+    data: { labels: [], datasets: series.map(s => ({
+      label: s.label, data: [], borderColor: s.color, backgroundColor: s.color,
+      borderWidth: 2, pointRadius: 0, tension: 0.25, fill: false })) },
+    options: {
+      responsive: true, animation: false, interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: { title:{display:true,text:'epoch',color:dim}, ticks:{color:dim}, grid:{color:line} },
+        y: { ticks:{color:dim}, grid:{color:line}, beginAtZero:true }
+      },
+      plugins: { legend:{ labels:{color:dim, boxWidth:10, font:{size:11}} } }
+    }
+  });
+}
+
+const lossChart = mkChart('lossChart', [
+  {label:'box_loss', color:'#4f8cff'}, {label:'cls_loss', color:'#d29922'}, {label:'dfl_loss', color:'#a371f7'},
+]);
+const mapChart = mkChart('mapChart', [
+  {label:'mAP50-95', color:'#3fb950'}, {label:'mAP50', color:'#4f8cff'},
+  {label:'precision', color:'#d29922'}, {label:'recall', color:'#f778ba'},
+]);
+
+function pushEpoch(rec) {
+  const ep = rec.epoch;
+  if (lossChart.data.labels.includes(ep)) return;
+  lossChart.data.labels.push(ep);
+  const L = rec.losses || {};
+  ['box_loss','cls_loss','dfl_loss'].forEach((k,i) => lossChart.data.datasets[i].data.push(L[k] ?? null));
+  lossChart.update('none');
+  mapChart.data.labels.push(ep);
+  [rec.map50_95, rec.map50, rec.precision, rec.recall]
+    .forEach((v,i) => mapChart.data.datasets[i].data.push(v ?? null));
+  mapChart.update('none');
+  document.getElementById('prog').textContent = ep;
+}
+
+const logEl = document.getElementById('log');
+function appendLog(text) {
+  const atBottom = logEl.scrollHeight - logEl.clientHeight - logEl.scrollTop < 40;
+  logEl.textContent += text + "\n";
+  if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+}
+
+(async () => {
+  const [ev, lg] = await Promise.all([
+    fetch(`/runs/${RUN_ID}/events`).then(r => r.json()),
+    fetch(`/runs/${RUN_ID}/logs?tail=400`).then(r => r.json()),
+  ]);
+  logEl.textContent = (lg.lines || []).join("\n") + "\n";
+  logEl.scrollTop = logEl.scrollHeight;
+  (ev.events || []).filter(e => e.kind === 'epoch').forEach(pushEpoch);
+
+  if (TERMINAL.includes("{{ run.state.value }}")) { appendLog("— run finished —"); return; }
+
+  const metrics = new EventSource(`/runs/${RUN_ID}/metrics/stream`);
+  metrics.addEventListener('epoch', e => pushEpoch(JSON.parse(e.data)));
+  metrics.addEventListener('error',   e => appendLog("[error] " + (JSON.parse(e.data).message || "")));
+  metrics.addEventListener('warning', e => appendLog("[warn] " + (JSON.parse(e.data).message || "")));
+  metrics.addEventListener('end', () => { metrics.close(); setTimeout(() => location.reload(), 1200); });
+
+  const logs = new EventSource(`/runs/${RUN_ID}/logs/stream`);
+  logs.addEventListener('log', e => appendLog(e.data));
+  logs.addEventListener('end', () => logs.close());
+})();
+</script>
+{% endblock %}
