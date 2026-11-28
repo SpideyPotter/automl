@@ -22,4 +22,8 @@ def get_adapter(engine: str) -> TrainingAdapter:
         from automl.training.torchvision import TorchvisionAdapter
 
         return TorchvisionAdapter()
+    if engine == "generated":
+        from automl.training.generated import GeneratedAdapter
+
+        return GeneratedAdapter()
     raise ValueError(f"unknown training engine: {engine}")

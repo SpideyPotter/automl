@@ -29,6 +29,13 @@ def main() -> int:
     status_path.write_text(json.dumps({"state": "running", "pid": os.getpid()}))
     try:
         cfg = yaml.safe_load((run_dir / "config.yaml").read_text())
+        if cfg.get("probe"):
+            # Coding-agent API reference: fixed code, no training.
+            from automl.training.probe import run_probe
+
+            (run_dir / "probe.json").write_text(json.dumps(run_probe(cfg["probe"]), indent=2))
+            status_path.write_text(json.dumps({"state": "succeeded", "rc": 0}))
+            return 0
         engine = resolve_engine(cfg["model"], cfg.get("engine", "auto"))
         adapter = get_adapter(engine)
         if cfg.get("task", "object_detection") != adapter.task:
@@ -47,7 +54,7 @@ def main() -> int:
         summary.update(
             engine=engine,
             task=adapter.task,
-            family=model_family(cfg["model"]),
+            family=cfg.get("family") or model_family(cfg["model"]),
             train_seconds=round(time.time() - started, 2),
         )
         (run_dir / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False))

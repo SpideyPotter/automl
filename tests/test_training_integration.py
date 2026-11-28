@@ -81,7 +81,7 @@ def test_mixed_engines_keep_config_and_artifacts(monkeypatch):
 def test_catalog_exposes_detection_capabilities():
     catalog = training_models()
     assert catalog["tasks"] == ["object_detection"]
-    assert {engine["name"] for engine in catalog["engines"]} == {"ultralytics", "torchvision"}
+    assert {engine["name"] for engine in catalog["engines"]} == {"ultralytics", "torchvision", "generated"}
     assert len(catalog["engines"][1]["models"]) == 3
     ultralytics = catalog["engines"][0]
     assert ultralytics["families"] == ["yolo", "rtdetr"]

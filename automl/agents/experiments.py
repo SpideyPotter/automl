@@ -1,0 +1,116 @@
+"""Prepare a reviewable experiment plan using a study's validated dataset."""
+
+import json
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from automl.analysis import assistant
+from automl.core.config import get_settings
+from automl.core.db import Dataset
+from automl.core.schemas import ModelConfig
+from automl.training import generated
+from automl.training.catalog import RTDETR_MODELS, TORCHVISION_MODELS, YOLO_MODELS
+
+SUPPORTED_MODELS = (*YOLO_MODELS, *RTDETR_MODELS, *TORCHVISION_MODELS)
+MAX_EXPERIMENTS = 4
+
+
+def supported_models() -> tuple[str, ...]:
+    """The fixed catalog plus adapters the coding agent wrote and a person approved."""
+    return (*SUPPORTED_MODELS, *sorted(generated.approved()))
+
+
+class PlanRequest(BaseModel):
+    goal: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("goal", mode="before")
+    @classmethod
+    def strip_goal(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class ProposedExperiment(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    model: str
+    epochs: int = Field(ge=1, le=1000)
+    imgsz: int = Field(ge=32, le=2048)
+    batch: int | None = Field(default=None, ge=1)
+
+    @field_validator("model")
+    @classmethod
+    def check_model(cls, model: str) -> str:
+        if model not in supported_models():
+            raise ValueError("choose a model from the training catalog")
+        return model
+
+
+class Proposal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    summary: str = Field(min_length=1, max_length=1000)
+    models: list[ProposedExperiment] = Field(max_length=MAX_EXPERIMENTS)
+
+
+class ExperimentPlan(BaseModel):
+    summary: str
+    models: list[ModelConfig]
+
+
+def prepare(dataset: Dataset, goal: str) -> ExperimentPlan:
+    """Propose runs using dataset statistics and the supported model catalog."""
+    ok, why = assistant.available()
+    if not ok:
+        raise assistant.AssistantUnavailable(why)
+
+    import litellm
+
+    settings = get_settings()
+    stats = dataset.stats
+    context = {
+        "task": "object_detection",
+        "dataset": {
+            "classes": dataset.n_classes,
+            "images_per_split": {
+                split: info.get("images")
+                for split, info in stats.get("splits", {}).items()
+                if split in {"train", "val", "test"}
+            },
+            "sampled_boxes": stats.get("total_boxes"),
+            "sampled_small_box_share": stats.get("box_size_share", {}).get("small_lt_1pct"),
+        },
+        "models": supported_models(),
+        "goal": goal,
+    }
+    system = (
+        "Prepare a small object detection experiment plan for the supplied dataset. "
+        "Use only the supplied model IDs. Respect the user's experiment count and settings "
+        "within the supported limits. Explain the choices briefly. For comparisons, use "
+        "comparable training settings unless the user asks to vary them. RT-DETR needs an "
+        "image size of at least 128. Assume pretrained weights. Do not estimate GPU runtime. "
+        "Return one JSON object with summary (a string) and models (an array of at most "
+        f"{MAX_EXPERIMENTS} objects with model, epochs, imgsz, and optional batch). "
+        "If the goal cannot be met with these models or settings, return an empty models "
+        "array and explain why in the summary. Do not include markdown or other keys."
+    )
+    response = assistant._complete(
+        litellm,
+        settings.llm_model,
+        [{"role": "system", "content": system}, {"role": "user", "content": json.dumps(context)}],
+        assistant._api_key(settings),
+        with_tools=False,
+        max_tokens=800,
+    )
+    content = response.choices[0].message.content if response.choices else None
+    try:
+        proposal = Proposal.model_validate_json(content or "")
+        models = [ModelConfig.model_validate(item.model_dump()) for item in proposal.models]
+        if models:
+            profile = settings.profile()
+            for model in models:
+                model.batch = model.resolved(profile)["batch"]
+    except ValueError as exc:
+        raise assistant.AssistantUnavailable(
+            "The provider returned an invalid experiment plan. Try a more specific goal."
+        ) from exc
+    return ExperimentPlan(summary=proposal.summary, models=models)

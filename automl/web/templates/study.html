@@ -93,7 +93,7 @@
     <fieldset class="experiment-fields" {% if not dataset or dataset.status.value != 'ready' %}disabled{% endif %}>
     <label>Model
       <select name="models" required>
-        {% for family, models in model_groups.items() %}
+        {% for family, models in (model_groups | default({})).items() %}
         <optgroup label="{{ family }}">
           {% for model in models %}<option value="{{ model }}" {% if model == 'yolo11n.pt' %}selected{% endif %}>{{ model }}</option>{% endfor %}
         </optgroup>
@@ -139,6 +139,87 @@
   </form>
 </details>
 
+{% if dataset and dataset.status.value == 'ready' %}
+<details class="panel">
+  <summary>Prepare experiments with AI</summary>
+  <form class="experiment-plan-form" method="post" action="/studies/{{ study.id }}/experiment-plan"
+        data-queue-url="/studies/{{ study.id }}/experiments">
+    <label>Training goal
+      <textarea name="goal" rows="3" maxlength="2000" required
+        placeholder="Compare YOLO11n and Faster R-CNN for 20 epochs each."></textarea>
+    </label>
+    <div class="actions"><button type="submit">Prepare plan</button></div>
+    <p class="plan-feedback" role="status"></p>
+    <section class="plan-preview" aria-label="Proposed experiments" hidden>
+      <ul></ul>
+      <button class="queue-plan" type="button">Queue proposed experiments</button>
+    </section>
+  </form>
+</details>
+{% endif %}
+
+{% set adapter_list = adapters | default([]) %}
+{% set adapters_busy = adapter_list | selectattr('status', 'in', ['generating', 'smoke_test']) | list %}
+<details class="panel" id="adapters" {% if adapter_list %}open{% endif %}
+  {% if adapters_busy %}hx-get="/studies/{{ study.id }}/view" hx-trigger="every 5s"
+  hx-select="#adapters" hx-swap="outerHTML"{% endif %}>
+  <summary>Model not in the catalog? Generate an adapter</summary>
+  <p class="dim sm">The coding agent writes a model builder for the shared Torchvision-style training loop,
+    checks it, and smoke-tests it for 1 epoch on 16 training images. Nothing trains for real until you
+    read the code and approve it. Only torch and torchvision are available in the pod.</p>
+  {% if dataset and dataset.status.value == 'ready' %}
+  <form method="post" action="/ui/studies/{{ study.id }}/adapters">
+    <div class="row">
+      <label style="flex:1">Model id
+        <input name="model" required pattern="[a-z][a-z0-9_]{2,63}" placeholder="ssdlite320_mobilenet_v3_large">
+      </label>
+    </div>
+    <label>What should it be?
+      <textarea name="description" rows="2" maxlength="2000" required
+        placeholder="Torchvision SSDlite with a MobileNetV3-Large backbone, COCO pretrained."></textarea>
+    </label>
+    <div class="actions"><button type="submit">Generate adapter</button></div>
+  </form>
+  {% endif %}
+  {% for a in adapter_list %}
+  <div class="panel" style="margin-top:12px">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <b>#{{ a.id }} {{ a.model }}</b>
+        <span class="badge s-{{ 'succeeded' if a.status == 'approved' else ('failed' if a.status in ('failed', 'rejected') else 'running') }}">{{ a.status.replace('_', ' ') }}</span>
+      </div>
+      {% set me = request.state.user if request is defined and request.state.user is defined else none %}
+      {% if a.status == 'awaiting_approval' and (me is none or me.is_admin) %}
+      <div class="row">
+        <form method="post" action="/ui/adapters/{{ a.id }}/approve"><button type="submit">Approve for training</button></form>
+        <form method="post" action="/ui/adapters/{{ a.id }}/reject"><button class="ghost danger" type="submit">Reject</button></form>
+      </div>
+      {% endif %}
+    </div>
+    {% if a.status == 'awaiting_approval' and me is not none and not me.is_admin %}<p class="note">Waiting for an admin to review the code.</p>{% endif %}
+    <p class="dim sm">{{ a.summary or a.description }}</p>
+    {% if a.status == 'approved' %}<p class="note">Approved. Pick <b>{{ a.model }}</b> under "Generated (approved)" in New experiment.</p>{% endif %}
+    {% if a.weights_url %}<p class="dim sm">Pretrained checkpoint: {{ a.weights_url }}</p>{% endif %}
+    {% if a.error %}<pre class="err" style="white-space:pre-wrap">{{ a.error }}</pre>{% endif %}
+    <ol class="sm">
+      {% for t in a.attempts %}
+      <li>attempt {{ t.n }}:
+        {% if t.outcome == 'passed' %}smoke test passed{% elif t.outcome == 'failed' %}failed{% elif t.smoke_run_id %}smoke test running{% else %}writing code{% endif %}
+        {% if t.smoke_run_id %}· <a href="/runs/{{ t.smoke_run_id }}/view">smoke run #{{ t.smoke_run_id }}</a>{% endif %}
+        {% if t.feedback %}<details><summary class="dim">what went wrong</summary><pre style="white-space:pre-wrap">{{ t.feedback }}</pre></details>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% if a.code %}
+    <details {% if a.status == 'awaiting_approval' %}open{% endif %}>
+      <summary class="dim sm">Code{% if a.code_sha256 %} · sha256 {{ a.code_sha256[:12] }}{% endif %}</summary>
+      <pre style="overflow:auto;max-height:480px"><code>{{ a.code }}</code></pre>
+    </details>
+    {% endif %}
+  </div>
+  {% endfor %}
+</details>
+
 {# Poll while anything is still moving; stop once every run is terminal. #}
 <div {% if study.status.value in ('pending','running') %}
        hx-get="/studies/{{ study.id }}/queue" hx-trigger="every 4s" hx-swap="innerHTML"
@@ -147,6 +228,71 @@
 </div>
 </div>
 <script>
+const experimentPlans = new WeakMap();
+
+async function postExperimentJson(url, payload) {
+  const response = await fetch(url, {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(typeof result.detail === 'string' ? result.detail : 'Check your request and try again.');
+  }
+  return result;
+}
+
+document.addEventListener('submit', async function(event) {
+  const form = event.target;
+  if (!form.matches('.experiment-plan-form')) return;
+  event.preventDefault();
+  const button = form.querySelector('button[type="submit"]');
+  if (button.disabled) return;
+  const preview = form.querySelector('.plan-preview');
+  const feedback = form.querySelector('.plan-feedback');
+  preview.hidden = true;
+  experimentPlans.delete(form);
+  button.disabled = true;
+  feedback.textContent = 'Preparing a plan…';
+  try {
+    const plan = await postExperimentJson(form.action, {goal: form.elements.goal.value});
+    feedback.textContent = plan.summary;
+    if (plan.models.length) {
+      const rows = plan.models.map(model => {
+        const row = document.createElement('li');
+        row.textContent = `${model.model} · ${model.epochs} epochs · ${model.imgsz}px · batch ${model.batch}`;
+        return row;
+      });
+      preview.querySelector('ul').replaceChildren(...rows);
+      experimentPlans.set(form, plan.models);
+      preview.hidden = false;
+    }
+  } catch (error) {
+    feedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.addEventListener('click', async function(event) {
+  const button = event.target.closest('.queue-plan');
+  if (!button || button.disabled) return;
+  const form = button.form;
+  const models = experimentPlans.get(form);
+  if (!models) return;
+  const prepare = form.querySelector('button[type="submit"]');
+  const feedback = form.querySelector('.plan-feedback');
+  button.disabled = prepare.disabled = true;
+  feedback.textContent = 'Checking model weights and queuing experiments…';
+  try {
+    const result = await postExperimentJson(form.dataset.queueUrl, {models});
+    feedback.textContent = `Queued ${result.created.length} experiment(s).`;
+    window.location.reload();
+  } catch (error) {
+    feedback.textContent = error.message;
+    button.disabled = prepare.disabled = false;
+  }
+});
+
 document.addEventListener('submit', async function(event) {
   const form = event.target;
   if (!form.matches('.experiment-form')) return;

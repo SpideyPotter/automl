@@ -1,5 +1,7 @@
 """Lightweight capabilities shared by request validation and trainer dispatch."""
 
+from automl.training import generated
+
 RTDETR_MODELS = ("rtdetr-l.pt", "rtdetr-x.pt")
 YOLO_MODELS = tuple(
     f"{family}{scale}.pt"
@@ -12,6 +14,8 @@ def model_family(model: str) -> str:
     """Identify families without importing any training libraries."""
     if model in TORCHVISION_MODELS:
         return model.split("_", 1)[0]
+    if generated.lookup(model):
+        return generated.FAMILY
     stem = model.replace("\\", "/").rsplit("/", 1)[-1].rsplit(".", 1)[0].lower()
     return "rtdetr" if stem.startswith("rtdetr-") else "yolo"
 
@@ -39,8 +43,18 @@ TORCHVISION_ARGS = {
 
 
 def resolve_engine(model: str, engine: str = "auto") -> str:
-    detected = "torchvision" if model in TORCHVISION_MODELS else "ultralytics"
+    if model in TORCHVISION_MODELS:
+        detected = "torchvision"
+    elif generated.lookup(model):
+        detected = generated.ENGINE
+    else:
+        detected = "ultralytics"
     resolved = detected if engine == "auto" else engine
+    if resolved == generated.ENGINE:
+        # Smoke tests run before approval, so the trainer cannot require a
+        # registry entry; the API enforces approval when an experiment is queued
+        # (see ModelConfig), and the trainer enforces the file hash.
+        return resolved
     if resolved == "torchvision":
         if model not in TORCHVISION_MODELS:
             raise ValueError(

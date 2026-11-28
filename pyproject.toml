@@ -18,6 +18,9 @@ dependencies = [
     "prometheus-client>=0.21,<1",
 ]
 
+[project.scripts]
+automl = "automl.cli:main"
+
 [project.optional-dependencies]
 fetchers = ["gdown>=5.2", "roboflow>=1.1", "huggingface-hub>=0.26"]
 # v2 assistant. LiteLLM so the provider is one env var, not a code change.

@@ -19,7 +19,15 @@ from automl.training.catalog import RTDETR_MODELS, TORCHVISION_MODELS
 
 def ensure_torchvision(model: str) -> tuple[bool, str]:
     """Cache official detection weights on the host, verified by upstream hash."""
-    filename = TORCHVISION_MODELS[model]
+    return ensure_pytorch_checkpoint(TORCHVISION_MODELS[model])
+
+
+def ensure_pytorch_checkpoint(filename: str) -> tuple[bool, str]:
+    """Fetch download.pytorch.org/models/<name>-<sha256 prefix>.pth into weights/.
+
+    The hash prefix in the published filename is checked, so a generated
+    adapter naming the wrong file fails here rather than loading garbage.
+    """
     destination = get_settings().weights_dir / filename
     expected = filename.rsplit("-", 1)[1].split(".")[0]
 
@@ -51,7 +59,7 @@ def ensure_torchvision(model: str) -> tuple[bool, str]:
             temporary_path.replace(destination)
         return True, f"downloaded {filename}"
     except httpx.HTTPError as exc:
-        return False, f"could not fetch Torchvision checkpoint {filename}: {exc}"
+        return False, f"could not fetch checkpoint {filename}: {exc}"
 
 
 BASE = "https://github.com/ultralytics/assets/releases/download"

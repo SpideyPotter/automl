@@ -19,9 +19,15 @@ from automl.core.schemas import LeaderboardRow, ModelConfig, StudyCreate
 from automl.datasets import weights
 from automl.datasets.adapters import prepare
 from automl.datasets.fetch import detect_source, fetch, url_hash
+from automl.training import generated
 from automl.training.catalog import model_family
 
 log = logging.getLogger("automl.service")
+
+# Hidden study that holds the coding agent's smoke-test runs, one per dataset.
+# Keeping them out of real studies keeps 1-epoch results off leaderboards and
+# reports, while still letting them queue for the GPU like any other run.
+SANDBOX_STUDY = "__adapter-smoke__"
 
 
 def recover_datasets() -> int:
@@ -113,6 +119,12 @@ def _prefetch_or_raise(models: list[ModelConfig]) -> dict[str, str]:
             if not ok:
                 raise ValueError(detail)
             prefetch[model.model] = detail
+        if model.engine == generated.ENGINE and model.pretrained:
+            entry = generated.lookup(model.model) or {}
+            ok, detail = weights.ensure_pytorch_checkpoint(entry.get("weights") or "")
+            if not ok:
+                raise ValueError(detail)
+            prefetch[model.model] = detail
     unfetchable = [m for m, detail in prefetch.items() if detail.startswith("WARNING")]
     if unfetchable:
         parts = []
@@ -183,6 +195,11 @@ def add_experiments(study_id: int, models: list[ModelConfig]) -> list[Run]:
                         "pretrained": mc.pretrained,
                         "train_args": mc.resolved(profile),
                         "prefetch": prefetch.get(mc.model),
+                        **(
+                            {"adapter": generated.run_config(generated.lookup(mc.model))}
+                            if mc.engine == generated.ENGINE
+                            else {}
+                        ),
                     }
                 ),
             )
@@ -283,7 +300,10 @@ def study_summaries() -> list[dict[str, Any]]:
     """
     out: list[dict[str, Any]] = []
     with session() as s:
-        studies = s.exec(select(Study).order_by(Study.id.desc())).all()
+        studies = [
+            st for st in s.exec(select(Study).order_by(Study.id.desc())).all()
+            if st.name != SANDBOX_STUDY
+        ]
         datasets = {d.id: d for d in s.exec(select(Dataset)).all()}
         for st in studies:
             runs = s.exec(select(Run).where(Run.study_id == st.id)).all()
@@ -397,7 +417,7 @@ def list_artifacts(run: Run) -> list[dict[str, str]]:
 
 
 def best_weights(run: Run) -> Path | None:
-    if run.config.get("engine") == "torchvision":
+    if run.config.get("engine") in ("torchvision", generated.ENGINE):
         checkpoint = run.dir() / "torchvision" / "weights" / "best.pt"
         return checkpoint if checkpoint.is_file() else None
     return next(run.dir().glob("ultralytics/*/weights/best.pt"), None)

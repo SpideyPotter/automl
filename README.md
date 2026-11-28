@@ -8,15 +8,56 @@ streams logs, loss/mAP curves and a leaderboard to a web UI.
 
 ```bash
 # Control plane (Python 3.12, managed by uv — system Python is untouched)
-uv sync
+uv sync --all-extras
+ln -sfn "$PWD/.venv/bin/automl" ~/.local/bin/automl   # once: puts `automl` on PATH
 
 # Dev loop: no GPU, no torch, stub trainer. Exercises the whole control plane.
-scripts/dev.sh start local
+automl start local
 
 # Real training on the DGX GPU pod
-scripts/dev.sh start dgx
-curl -X POST localhost:8000/admin/setup          # once: installs deps in-pod
+automl start dgx
+automl setup                                          # once: installs deps in-pod
 ```
+
+The `automl` command works from any directory:
+
+| command | what it does |
+|---|---|
+| `automl start [profile] [--port N] [--host H] [-f]` | start the server in the background (`-f`: in this terminal) |
+| `automl stop` | stop it |
+| `automl status` | running or not, plus its health (exit 0 running, 3 stopped) |
+| `automl logs [-f] [-n N]` | show or follow `automl-api.log` |
+| `automl setup [--force]` | one-time dependency install in the trainer pod |
+| `automl url` / `automl version` | the web UI address / version and workspace |
+
+The link points at the project's own `.venv`, so `uv sync` keeps the command's
+dependencies current. `scripts/dev.sh` still works and forwards to it.
+
+## Sign-in (for the Android app or any non-tunnel access)
+
+Sign-in is off by default: while the API listens on 127.0.0.1, only people with
+an SSH tunnel can reach it. Turn it on before exposing it anywhere else.
+
+```bash
+automl user add ada --role admin        # asks for a password (10+ characters)
+automl user add bob                      # a member
+automl start dgx --auth                  # or put AUTOML_AUTH=true in .env
+```
+
+- Apps send `POST /auth/token {"username", "password", "label"}` and then
+  `Authorization: Bearer <token>` on every request. Tokens last 90 days
+  (`AUTOML_TOKEN_DAYS`). `GET /auth/me` returns who you are, and
+  `POST /auth/logout` revokes the token.
+- The web UI shows a sign-in page and keeps the same kind of token in an
+  HttpOnly, SameSite=Strict cookie.
+- Members can do everything except approve or reject generated models and run
+  `/admin/setup`. Those need an admin.
+- Only `/healthz`, `/metrics` and the sign-in routes stay open.
+- `automl start --host 0.0.0.0` refuses to start with sign-in off.
+- Other account commands: `automl user list | passwd NAME | role NAME admin|member | signout NAME | remove NAME`.
+
+Sign-in does not add TLS. Put an HTTPS reverse proxy in front of the API before
+phones connect over a network you don't control.
 
 ## Access from your Mac when AutoMl runs inside a pod
 
@@ -284,6 +325,23 @@ prompt for exactly this reason (it was costing ~800 tokens per round), long
 metric curves are downsampled, and a rate limit is retried using the delay the
 provider reports.
 
+## Experiment planning agent
+
+Create a study from a dataset link as usual. When the dataset is ready, open
+**Prepare experiments with AI** on the study page and describe the training
+goal. Review the proposed models, epochs, image sizes, and batch sizes, then
+choose **Queue proposed experiments** to submit them to the scheduler.
+
+The agent runs inside the FastAPI control plane and uses the study assistant's
+LLM configuration. Install the optional dependencies with `uv sync --extra llm`
+and configure `AUTOML_LLM_MODEL` and `AUTOML_LLM_API_KEY` if needed.
+The provider receives the goal, aggregate dataset statistics, and the model
+catalog. Plans are limited to four runs using registered detection models.
+
+API clients can POST `{"goal":"Compare YOLO11n and Faster R-CNN for 20 epochs"}`
+to `/studies/{id}/experiment-plan`, then submit the returned `models` to
+`/studies/{id}/experiments`.
+
 ## Tests
 
 ```bash
@@ -294,7 +352,7 @@ uv run pytest -q        # no GPU, cluster or LLM key needed
 
 The product is **AutoMl**, the Python package is `automl`, and configuration
 variables use the `AUTOML_` prefix. Start the API with
-`uv run uvicorn automl.api.app:app`, or use `scripts/dev.sh start local`.
+`automl start local` (or `uv run uvicorn automl.api.app:app` directly).
 Run `uv sync` after upgrading from the former package name.
 
 Existing `idts.db` databases and legacy dataset/setup cache markers remain

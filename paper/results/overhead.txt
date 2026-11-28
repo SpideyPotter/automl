@@ -1,0 +1,3 @@
+submission -> running (scheduler-observed), n=15: mean 5.32 s, std 0.26 s, min 5.15 s, max 5.83 s
+Granularity is bounded by the scheduler poll interval; it includes writing
+config.yaml, the pod exec, and the first status poll.

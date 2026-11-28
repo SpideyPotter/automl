@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import enum
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +16,7 @@ from automl.core.config import get_settings
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class DatasetStatus(str, enum.Enum):
@@ -137,6 +137,74 @@ class Run(SQLModel, JSONMixin, table=True):
     @property
     def summary_path(self) -> Path:
         return self.dir() / "summary.json"
+
+
+class AdapterStatus(str, enum.Enum):
+    """Coding agent lifecycle: written, smoke-tested, then a person decides."""
+
+    generating = "generating"
+    smoke_test = "smoke_test"
+    awaiting_approval = "awaiting_approval"
+    approved = "approved"
+    rejected = "rejected"
+    failed = "failed"
+
+    @property
+    def active(self) -> bool:
+        return self in (AdapterStatus.generating, AdapterStatus.smoke_test)
+
+
+class CodedAdapter(SQLModel, JSONMixin, table=True):
+    """A model builder the coding agent wrote for a model not in the catalog."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    model: str = Field(index=True)
+    description: str = Field(sa_column=Column(Text))
+    study_id: int = Field(foreign_key="study.id", index=True)
+    status: AdapterStatus = AdapterStatus.generating
+    # One entry per attempt: code path and hash, static-check problems, smoke
+    # run id and outcome, and the feedback handed to the next attempt.
+    attempts_json: str = Field(default="[]", sa_column=Column(Text))
+    code_path: str | None = None
+    code_sha256: str | None = None
+    weights_url: str | None = None
+    summary: str | None = Field(default=None, sa_column=Column(Text))
+    error: str | None = Field(default=None, sa_column=Column(Text))
+    created_at: datetime = Field(default_factory=utcnow)
+    decided_at: datetime | None = None
+
+    @property
+    def attempts(self) -> list[dict[str, Any]]:
+        return self.loads(self.attempts_json) or []
+
+
+class Role(str, enum.Enum):
+    """member: everything except deciding about generated code and pod setup."""
+
+    member = "member"
+    admin = "admin"
+
+
+class User(SQLModel, table=True):
+    """A person who signs in. Created with `automl user add`, never over HTTP."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    username: str = Field(index=True, unique=True)
+    password_hash: str
+    role: Role = Role.member
+    disabled: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ApiToken(SQLModel, table=True):
+    """A bearer token. Only its sha256 is stored, so a copied database can't sign in."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    token_sha256: str = Field(index=True, unique=True)
+    label: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    expires_at: datetime
 
 
 _engine = None

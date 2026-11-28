@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
+from automl.training import generated
 from automl.training.catalog import model_family, resolve_engine, validate_torchvision_args
 
 # Only these reach YOLO.train(). An allow-list, not a block-list: Ultralytics
@@ -62,7 +63,7 @@ class ModelConfig(BaseModel):
     model: str = Field(
         description="YOLO weights/architecture or a supported Torchvision detection model"
     )
-    engine: Literal["auto", "ultralytics", "torchvision"] = "auto"
+    engine: Literal["auto", "ultralytics", "torchvision", "generated"] = "auto"
     task: Literal["object_detection"] = "object_detection"
     name: str | None = None
     pretrained: bool = True
@@ -87,7 +88,15 @@ class ModelConfig(BaseModel):
     @model_validator(mode="after")
     def _check_adapter(self):
         self.engine = resolve_engine(self.model, self.engine)
-        if self.engine == "torchvision":
+        if self.engine == "generated":
+            entry = generated.lookup(self.model)
+            if entry is None:
+                raise ValueError(f"{self.model!r} is not an approved generated adapter")
+            if self.pretrained and not entry.get("weights"):
+                raise ValueError(
+                    f"{self.model!r} has no pretrained checkpoint; set pretrained=false"
+                )
+        if self.engine in ("torchvision", "generated"):
             validate_torchvision_args(self.args)
         elif not self.pretrained and self.model.endswith(".pt"):
             raise ValueError("pretrained=false requires an architecture YAML, not a .pt checkpoint")
@@ -105,12 +114,12 @@ class ModelConfig(BaseModel):
             if self.batch is not None
             else (
                 2
-                if self.engine == "torchvision" or model_family(self.model) == "rtdetr"
+                if self.engine in ("torchvision", "generated") or model_family(self.model) == "rtdetr"
                 else profile.default_batch(self.model)
             ),
             pretrained=self.pretrained,
         )
-        if self.engine == "torchvision":
+        if self.engine in ("torchvision", "generated"):
             validate_torchvision_args(out)
         return out
 
@@ -191,6 +200,19 @@ class ChatRequest(BaseModel):
         return value.strip()
 
     history: list[ChatTurn] = Field(default_factory=list, max_length=20)
+
+
+class SignIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+    label: str | None = Field(None, max_length=80, description="which device, e.g. 'Pixel 8'")
+
+
+class AdapterRequest(BaseModel):
+    """Ask the coding agent to write a builder for a model not in the catalog."""
+
+    model: str = Field(min_length=3, max_length=64, description="new model id, e.g. ssdlite320_mobilenet_v3_large")
+    description: str = Field(min_length=1, max_length=2000)
 
 
 class DatasetRepair(BaseModel):

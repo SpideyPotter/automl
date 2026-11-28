@@ -1,0 +1,517 @@
+% =====================================================================
+%  AutoMl research paper -- FILLED SKELETON
+%  Preamble copied verbatim from the course template. Do not add
+%  \raggedright, and never put \newpage or \clearpage before a \section.
+%
+%  Filled in: every table, figure, equation, the algorithm, keywords and
+%  back matter. All numbers come from paper/results/ (15 runs, study 10).
+%  NOT filled in: the prose. Each section has a "% POINTS" list -- write
+%  those as your own paragraphs, then delete the comment block.
+%  Upload to Overleaf next to main.tex:
+%     references.bib, figures/architecture.pdf, figures/workflow.pdf,
+%     results/map_curves.pdf
+% =====================================================================
+\documentclass[12pt,onecolumn,draftclsnofoot]{IEEEtran}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{times,graphicx,amsmath,booktabs,cite,url}
+\usepackage[ruled,linesnumbered]{algorithm2e}
+\begin{document}
+
+% Suggested (<= 15 words); change freely.
+\title{AutoMl: Reproducible Multi-Family Object-Detection Benchmarking on a Single Multi-Instance GPU Slice}
+
+\author{Group XX: Name1 (Roll No.), Name2 (Roll No.), Name3 (Roll No.), Naveen Singh/Kiran Khatter\\
+School of Engineering \& Technology, BML Munjal University}
+
+\maketitle
+
+\begin{abstract}
+% POINTS (200--250 words, one paragraph, this order):
+%  1. Problem: comparing detectors on shared, quota-limited university GPUs
+%     is a manual, error-prone loop (data prep, launch, babysit, collect, repeat per seed).
+%  2. Gap: AutoML/HPO tools assume they own the compute; MLOps platforms
+%     need cluster-admin rights.
+%  3. Method: AutoMl = FastAPI/SQLite control plane + one long-lived GPU pod
+%     on an H200 MIG 2g.35gb slice + file-based run contract + format adapters.
+%  4. Evaluation: African Wildlife, 4 detector families (YOLO11n, YOLOv8n,
+%     RT-DETR-L, Faster R-CNN), 3 seeds each, pretrained-vs-scratch ablation, 15 runs.
+%  5. Numbers: RT-DETR-L best at 0.842 mAP50:95; YOLO11n 0.795 at ~1/7 of the
+%     training time (1.9 vs 12.7 min); pretraining worth +0.285 mAP50:95;
+%     control-plane overhead 5.3 s per run.
+%  6. Significance: a reproducible, seed-replicated comparison without admin rights.
+\end{abstract}
+
+\begin{IEEEkeywords}
+AutoML, Kubernetes, MLOps, Multi-Instance GPU, Object detection, Reproducibility
+\end{IEEEkeywords}
+
+\noindent\textbf{Overleaf Project Link:} \url{https://www.overleaf.com/project/...}
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+% POINTS (600--800 words, 5 paragraphs + contribution list):
+%  P1 Context: ML systems accumulate hidden operational debt \cite{sculley2015hidden};
+%     MLOps \cite{kreuzberger2023mlops} and SE-for-ML \cite{amershi2019se4ml};
+%     AutoML \cite{he2021automl}. Universities share GPUs by partitioning them
+%     (an H200 split into MIG slices \cite{nvidia2024mig}).
+%  P2 Problem: the loop a student repeats per experiment -- download dataset,
+%     check/convert labels, write config, launch under the quota, watch it,
+%     collect metrics, repeat for every seed, compare. Each manual step is a
+%     source of error (wrong label format, lost logs, mistyped seed).
+%  P3 Gap: HPO tools \cite{feurer2015autosklearn,akiba2019optuna,golovin2017vizier,liaw2018tune}
+%     search one model's space and assume they control the cluster; trackers
+%     \cite{chen2020mlflow,vartak2016modeldb} record runs but do not run them.
+%     Nothing takes a dataset link to a seed-replicated multi-family comparison
+%     inside a non-admin, single-slice namespace.
+%  P4 Research questions (keep these exact wordings or rephrase):
+%     RQ1: Can AutoMl run a reproducible multi-family detector comparison end
+%          to end on one MIG slice, and how do the families compare?
+%     RQ2: How much does transfer learning contribute, and how much overhead
+%          does the control plane add per run?
+%  P5 Contributions (turn into the itemize below).
+%  P6 One sentence on paper organisation (Sec. II--VIII).
+%  CAUTION: AutoMl runs a fixed plan of configs x seeds; do not call it a "search".
+\begin{itemize}
+  \item % architecture: control plane + one long-lived GPU pod + run-directory file contract
+  \item % dataset format adapters (YOLO/COCO/VOC) with validation before queueing
+  \item % 15-run, seed-replicated benchmark of 4 detector families + pretraining ablation on an H200 2g.35gb slice
+  \item % diagnosis and fix of a Faster R-CNN divergence caused by backbone normalisation setup
+\end{itemize}
+
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+% POINTS (700--900 words, grouped, each group ends with what it lacks):
+%  A. AutoML / HPO: \cite{feurer2015autosklearn,jin2019autokeras,akiba2019optuna,
+%     golovin2017vizier,li2018hyperband,liaw2018tune,hutter2019automl,he2021automl}
+%     -> optimise within one model/search space; assume they own compute;
+%        no cross-family benchmarking.
+%  B. MLOps and tracking: \cite{kreuzberger2023mlops,amershi2019se4ml,
+%     vartak2016modeldb,chen2020mlflow,sculley2015hidden}
+%     -> tracking without execution, or heavyweight platforms.
+%  C. GPU cluster scheduling: \cite{verma2015borg,burns2016borg,gu2019tiresias,
+%     jeon2019philly,li2022miso} -> operator-side; we are tenant-side inside a fixed quota.
+%  D. Detector families (the workloads): \cite{redmon2016yolo,jocher2023ultralytics,
+%     ren2015fasterrcnn,lin2017fpn,carion2020detr,zhao2024rtdetr}; metric \cite{lin2014coco}.
+%  E. Reproducibility: \cite{pineau2021reproducibility,bouthillier2021variance}
+%     -> justifies 3 seeds and mean +- std.
+%  F. LLM agents for ML (optional, only if you describe the planning agent):
+%     \cite{huang2024mlagentbench,zhang2023automlgpt,yao2023react}.
+%  Final paragraph: explicit research gap. Refer to Table~\ref{tab:related}.
+
+\begin{table}[!t]
+\caption{Comparison of key related work}
+\label{tab:related}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{2.1cm}p{2.0cm}p{2.3cm}p{1.6cm}p{1.6cm}p{2.3cm}p{2.0cm}@{}}
+\toprule
+Work & Problem & Method & Dataset & Metrics & Limitation & Relevance \\
+\midrule
+\cite{feurer2015autosklearn} & Model + HPO selection & Bayesian opt., meta-learning, ensembles & OpenML tabular & Balanced error & Tabular only; one machine & AutoML baseline idea \\
+\cite{akiba2019optuna} & Hyperparameter search & Define-by-run, TPE, pruning & Benchmarks & Best objective & No scheduling or data prep & Future HPO layer \\
+\cite{liaw2018tune} & Distributed HPO & Ray-based trial scheduler & Benchmarks & Time to accuracy & Needs own Ray cluster & Execution model contrast \\
+\cite{chen2020mlflow} & Experiment lifecycle & Tracking, projects, model registry & -- & -- & Records runs, does not schedule & Tracking contrast \\
+\cite{gu2019tiresias} & GPU cluster scheduling & Discretised 2D attained service & Testbed + traces & Job completion time & Operator-side; admin rights & Scheduling context \\
+\cite{li2022miso} & MIG-aware scheduling & MPS-based partition prediction & Testbed + traces & Job completion time & Operator-side & MIG context \\
+\cite{zhao2024rtdetr} & Real-time detection & Hybrid encoder DETR & COCO & AP, FPS & Workload, not a system & Evaluated model \\
+\cite{bouthillier2021variance} & Benchmark variance & Variance decomposition & Several tasks & Std of metrics & Analysis only & Motivates seeds \\
+This work & Detector comparison on a quota'd slice & Control plane + one GPU pod + file contract & African Wildlife & mAP, time, $\Delta_{\mathrm{ctl}}$ & One dataset, serial runs & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Background and Problem Formulation}
+\label{sec:background}
+% POINTS (300--500 words):
+%  - Detector families: one-stage (YOLO), two-stage (Faster R-CNN + FPN),
+%    transformer (DETR / RT-DETR). One sentence each.
+%  - IoU and mAP (equations in Sec. IV).
+%  - MIG: an H200 is split into hardware-isolated slices; 2g.35gb = 2 compute
+%    slices + 35 GB memory.
+%  - Kubernetes namespace quota: 1 x nvidia.com/mig-2g.35gb, 16 CPU, 32 GiB;
+%    Kyverno policy requires every pod to request a GPU; pods run as a fixed non-root uid.
+%  - Formal statement (use Table~\ref{tab:notation}):
+%      Input: dataset URL u, configs C, seeds S.
+%      Output: for each c in C, checkpoints, per-epoch metrics, mean +- std of m over S.
+%      Constraint: at most one GPU pod at a time; no cluster-admin rights.
+%      Out of scope: NAS, automatic HPO, serving, multi-node training.
+
+\begin{table}[!t]
+\caption{Notation}
+\label{tab:notation}
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$u$ & dataset URL \\
+$C=\{c_1,\dots,c_n\}$ & experiment configurations (model, epochs, image size, batch, pretrained) \\
+$S$ & set of random seeds, $S=\{0,1,2\}$ \\
+$m_{c,s}$ & metric of configuration $c$ trained with seed $s$ \\
+$\bar m_c,\ \sigma_c$ & mean and sample standard deviation of $m_{c,s}$ over $S$ \\
+$b,\ \hat b$ & ground-truth and predicted bounding box \\
+$K$ & set of object classes, $|K|=4$ \\
+$T$ & IoU thresholds $\{0.50,0.55,\dots,0.95\}$ \\
+$\mathrm{AP}_k(t)$ & average precision of class $k$ at IoU threshold $t$ \\
+$\mathit{TP},\ \mathit{FP},\ \mathit{FN}$ & true positives, false positives, false negatives \\
+$t_{\mathrm{submit}},\ t_{\mathrm{start}}$ & time a run is submitted / observed running \\
+$\Delta_{\mathrm{ctl}}$ & control-plane overhead per run \\
+$k$ & concurrency limit of the cluster profile \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Proposed Methodology}
+\label{sec:method}
+% POINTS (900--1,200 words). Every design choice needs a reason vs. the alternative.
+%  A. System architecture (explain Fig.~\ref{fig:arch} in 2--3 sentences):
+%     FastAPI control plane on the head node; SQLite is the single source of
+%     truth; K8sBackend keeps ONE long-lived trainer pod; each run is a process
+%     started by exec; pod and head node share /workspace (hostPath).
+%     Why one pod + exec instead of a Job per run: a Job pulls the image and
+%     installs dependencies cold every time, and the quota allows one GPU anyway.
+%     Why SQLite instead of MLflow: one control plane, no extra service.
+%  B. Dataset ingestion and validation: download from u, detect format
+%     (YOLO / COCO / VOC), normalise to the YOLO layout, validate labels
+%     BEFORE queueing. Why: one canonical layout instead of a loader per engine.
+%  C. Scheduling and execution (explain Algorithm~\ref{alg:scheduler} and
+%     Fig.~\ref{fig:workflow}): each tick polls status.json of active runs,
+%     ingests summaries, then fills free capacity with queued runs (write
+%     config.yaml, exec). Run directory contract: config.yaml in; train.log,
+%     events.jsonl, summary.json, status.json out.
+%     Why files instead of kubectl logs: survive pod deletion; polling needs no exec.
+%     Idle pod is deleted after T_idle to release the slice.
+%  D. Training-engine adapters: Ultralytics (YOLO, RT-DETR) and Torchvision
+%     (Faster R-CNN, RetinaNet, FCOS) emit the same event/summary schema.
+%     Cluster profiles (profiles/dgx.yaml) instead of hard-coded settings.
+%     Engineering finding: Faster R-CNN diverged (non-finite loss in epoch 1,
+%     gradient norm ~5x10^4 by iteration 3) because the network was built
+%     without weights and loaded afterwards, leaving BatchNorm trainable with
+%     eps = 0 and all 5 backbone stages trainable. Fix: FrozenBatchNorm2d and
+%     only layer2--4 trainable (torchvision's own pretrained default); max
+%     gradient norm in epoch 1 dropped to ~18; covered by a regression test.
+%  E. Metrics: define every symbol after Eqs. (\ref{eq:iou})--(\ref{eq:overhead}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/architecture.pdf}
+\caption{AutoMl system architecture: users and data sources, the control plane on the head node, the GPU namespace with one trainer pod on a MIG 2g.35gb slice, and the shared volume holding the run-directory contract.}
+\label{fig:arch}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/workflow.pdf}
+\caption{End-to-end workflow from dataset link to leaderboard.}
+\label{fig:workflow}
+\end{figure}
+
+% Derived from automl/scheduler.py (Scheduler.tick).
+\begin{algorithm}[!t]
+\caption{Scheduler tick}
+\label{alg:scheduler}
+\KwIn{run table $R$, backend $B$, profile concurrency $k$}
+\KwOut{updated run states, ingested summaries}
+\ForEach{queued run $r$ with a live trainer in $B$}{
+  adopt the trainer; $r.\mathit{state}\gets$ submitted\;
+}
+\ForEach{run $r$ in \{submitted, running\}}{
+  $q \gets B.\mathrm{status}(r)$\;
+  \lIf{$q$ is running and $r$ was submitted}{$r.\mathit{state}\gets$ running}
+  update $r.\mathit{epochs}$ from \texttt{events.jsonl}\;
+  \uIf{$q$ is terminal}{
+    \lIf{$q$ succeeded}{ingest \texttt{summary.json}}
+    \lElse{classify the failure and store the diagnosis}
+  }
+  \ElseIf{no epoch within the submit timeout}{mark failed; cancel in $B$\;}
+}
+$f \gets B.\mathrm{capacity}().\mathit{free}$ \tcp*{bounded by $k$ and GPU quota}
+\ForEach{queued run $r$ ordered by (study, position) \textbf{while} $f>0$}{
+  \lIf{dataset of $r$ not ready}{skip}
+  write \texttt{config.yaml}; $B.\mathrm{submit}(r)$; commit; $f\gets f-1$\;
+}
+roll up study states; \lIf{idle for $T_{\mathrm{idle}}$}{delete the GPU pod}
+\end{algorithm}
+
+\begin{equation}
+\mathrm{IoU}(b,\hat b)=\frac{|b\cap \hat b|}{|b\cup \hat b|}
+\label{eq:iou}
+\end{equation}
+\begin{equation}
+P=\frac{\mathit{TP}}{\mathit{TP}+\mathit{FP}},\qquad
+R=\frac{\mathit{TP}}{\mathit{TP}+\mathit{FN}}
+\label{eq:pr}
+\end{equation}
+\begin{equation}
+\mathrm{mAP}_{50:95}=\frac{1}{|K|}\sum_{k\in K}\frac{1}{|T|}\sum_{t\in T}\mathrm{AP}_k(t),
+\qquad T=\{0.50,0.55,\dots,0.95\}
+\label{eq:map}
+\end{equation}
+\begin{equation}
+\bar m_c=\frac{1}{|S|}\sum_{s\in S} m_{c,s},\qquad
+\sigma_c=\sqrt{\frac{1}{|S|-1}\sum_{s\in S}\left(m_{c,s}-\bar m_c\right)^2}
+\label{eq:meanstd}
+\end{equation}
+\begin{equation}
+\Delta_{\mathrm{ctl}} = t_{\mathrm{start}} - t_{\mathrm{submit}}
+\label{eq:overhead}
+\end{equation}
+
+% =====================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+% POINTS (400--600 words):
+%  - Dataset (Table~\ref{tab:dataset}): Ultralytics African Wildlife
+%    \cite{ultralytics2024wildlife}, 4 classes, split as distributed.
+%  - Platform (Table~\ref{tab:platform}).
+%  - Configurations and hyperparameters (Table~\ref{tab:params}); batch sizes
+%    chosen to fit 35 GB; Ultralytics "optimizer=auto" resolved to AdamW
+%    lr 0.00125 for every Ultralytics model; Faster R-CNN uses SGD, constant lr.
+%  - Baselines: YOLOv8n (previous YOLO generation), Faster R-CNN (two-stage);
+%    ablation: YOLO11n trained from scratch (yolo11n.yaml).
+%  - Metrics + one-line reason each: mAP50 (lenient localisation),
+%    mAP50:95 (strict, COCO standard \cite{lin2014coco}), precision/recall,
+%    wall-clock training time (cost), Delta_ctl (system cost).
+%  - Reported value = best epoch on the validation split (the checkpoint kept as best.pt).
+%  - 5 configurations x 3 seeds = 15 runs, all completed 30 epochs.
+
+\begin{table}[!t]
+\caption{African Wildlife dataset statistics (images and annotated boxes per split)}
+\label{tab:dataset}
+\centering
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Split & Images & Buffalo & Elephant & Rhino & Zebra & Boxes \\
+\midrule
+Train & 1{,}052 & 399 & 558 & 399 & 575 & 1{,}931 \\
+Val   & 225 & 89 & 91 & 85 & 114 & 379 \\
+Test  & 227 & 66 & 99 & 75 & 135 & 375 \\
+\midrule
+Total & 1{,}504 & 554 & 748 & 559 & 824 & 2{,}685 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Hardware and software platform}
+\label{tab:platform}
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+Component & Value \\
+\midrule
+GPU & NVIDIA H200, one MIG \texttt{2g.35gb} slice \\
+Namespace quota & 1 GPU slice, 16 CPU, 32 GiB memory \\
+Orchestration & Kubernetes; Kyverno policy (every pod requests a GPU) \\
+Trainer image & NGC PyTorch 24.10 (Python 3.10, PyTorch 2.5.0a0) \\
+Training libraries & Ultralytics 8.4.173; torchvision; TorchMetrics \\
+Control plane & Python 3.12, FastAPI, SQLite \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Experiment parameters}
+\label{tab:params}
+\centering
+\footnotesize
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Model & Weights & Epochs & Image size & Batch & Optimiser & Initial LR \\
+\midrule
+YOLO11n              & COCO    & 30 & 640 & 16 & AdamW & 0.00125 \\
+YOLOv8n              & COCO    & 30 & 640 & 16 & AdamW & 0.00125 \\
+YOLO11n (scratch)    & none    & 30 & 640 & 16 & AdamW & 0.00125 \\
+RT-DETR-L            & COCO    & 30 & 640 & 8  & AdamW & 0.00125 \\
+Faster R-CNN R50-FPN & COCO    & 30 & 640 & 4  & SGD   & 0.005 \\
+\midrule
+\multicolumn{7}{@{}p{0.95\linewidth}@{}}{Ultralytics: \texttt{optimizer=auto} (resolved to AdamW, momentum 0.9), weight decay $5\times10^{-4}$, 3 warm-up epochs, final LR factor 0.01, mosaic off for the last 10 epochs, AMP on, 8 loader workers, \texttt{deterministic=True}. Faster R-CNN: momentum 0.9, weight decay $5\times10^{-4}$, constant LR, 4 loader workers, FrozenBatchNorm2d backbone with layer2--4 trainable. Seeds $S=\{0,1,2\}$; 15 runs in total.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Results and Analysis}
+\label{sec:results}
+% POINTS (800--1,000 words, RQ order; for every table/figure: what it shows,
+% the key number, WHY):
+%  RQ1 (Table~\ref{tab:results}):
+%   - RT-DETR-L best on both metrics (0.961 / 0.842) with 12.7x YOLO11n's
+%     parameters and ~6.6x its training time.
+%   - YOLO11n vs YOLOv8n: +0.012 mAP50:95 (~2 combined std, sqrt(0.005^2+0.003^2)~0.006);
+%     on mAP50 the gap (+0.004) is within seed noise -> claim only mAP50:95.
+%   - Faster R-CNN weakest and slowest UNDER A 30-EPOCH BUDGET; its best epoch
+%     varied widely across seeds (10, 22, 27; Table~\ref{tab:runs}).
+%   - Accuracy-vs-cost trade-off is the framing.
+%  Table~\ref{tab:pr}: RT-DETR's gain comes mostly from recall (0.918 vs 0.893),
+%     precision is equal to YOLO11n (0.950).
+%  Fig.~\ref{fig:curves}: YOLO models plateau early; RT-DETR keeps improving;
+%     scratch curve rises slowly with a wide seed band. Quote epoch values from results/curves.csv.
+%  RQ2 ablation (Table~\ref{tab:ablation}): -0.285 mAP50:95 without pretraining;
+%     seed std ~5--9x larger -> pretraining dominates on ~1k training images.
+%  RQ2 overhead (Table~\ref{tab:overhead}): 5.32 +- 0.26 s per run vs 1.7--15.2 min
+%     of training: ~5% of the fastest run (YOLOv8n, ~100 s), <1% for RT-DETR and Faster R-CNN;
+%     bounded by the scheduler poll interval.
+%  Reliability: all 15 runs completed 30 epochs once three operational issues
+%     were fixed: shared disk filled by other tenants (ENOSPC); a foreign pod
+%     held the only slice and queued runs were marked failed instead of waiting;
+%     the Faster R-CNN divergence (Sec. IV-D).
+
+\begin{table}[!t]
+\caption{Detection results on African Wildlife validation split (mean $\pm$ std over 3 seeds, best in bold)}
+\label{tab:results}
+\centering
+\footnotesize
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & Params (M) & GFLOPs & mAP$_{50}$ & mAP$_{50:95}$ & Train time (min) \\
+\midrule
+YOLO11n & 2.6 & 6.5 & 0.953 $\pm$ 0.003 & 0.795 $\pm$ 0.005 & 1.9 $\pm$ 0.0 \\
+YOLOv8n & 3.0 & 8.2 & 0.949 $\pm$ 0.005 & 0.782 $\pm$ 0.003 & \textbf{1.7} $\pm$ 0.1 \\
+RT-DETR-L & 32.8 & 109.9 & \textbf{0.961} $\pm$ 0.003 & \textbf{0.842} $\pm$ 0.005 & 12.7 $\pm$ 0.2 \\
+Faster R-CNN R50-FPN & 41.3 & n/r & 0.928 $\pm$ 0.001 & 0.734 $\pm$ 0.004 & 15.2 $\pm$ 0.1 \\
+\bottomrule
+\multicolumn{6}{@{}l}{\scriptsize n/r: not reported by the Torchvision engine. Faster R-CNN is scored with TorchMetrics; the others with the Ultralytics evaluator.}
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Precision and recall of the Ultralytics models (mean $\pm$ std over 3 seeds)}
+\label{tab:pr}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Model & Precision & Recall \\
+\midrule
+YOLO11n           & \textbf{0.950} $\pm$ 0.014 & 0.893 $\pm$ 0.012 \\
+YOLOv8n           & 0.939 $\pm$ 0.005 & 0.893 $\pm$ 0.013 \\
+RT-DETR-L         & \textbf{0.950} $\pm$ 0.023 & \textbf{0.918} $\pm$ 0.007 \\
+YOLO11n (scratch) & 0.772 $\pm$ 0.018 & 0.647 $\pm$ 0.042 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.85\linewidth]{results/map_curves.pdf}
+\caption{Validation mAP$_{50:95}$ per epoch (mean over 3 seeds, shaded $\pm$ std).}
+\label{fig:curves}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Ablation: effect of COCO pretraining on YOLO11n (mean $\pm$ std over 3 seeds)}
+\label{tab:ablation}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Variant & mAP$_{50}$ & mAP$_{50:95}$ \\
+\midrule
+YOLO11n, COCO-pretrained & \textbf{0.953} $\pm$ 0.003 & \textbf{0.795} $\pm$ 0.005 \\
+YOLO11n, from scratch & 0.746 $\pm$ 0.028 & 0.510 $\pm$ 0.025 \\
+\midrule
+$\Delta$ (scratch $-$ pretrained) & $-0.207$ & $-0.285$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Control-plane overhead $\Delta_{\mathrm{ctl}}$ (Eq.~\ref{eq:overhead}) against training time}
+\label{tab:overhead}
+\centering
+\begin{tabular}{@{}lc@{}}
+\toprule
+Quantity & Value \\
+\midrule
+Runs measured & 15 \\
+$\Delta_{\mathrm{ctl}}$ mean $\pm$ std & 5.32 $\pm$ 0.26 s \\
+$\Delta_{\mathrm{ctl}}$ min / max & 5.15 s / 5.83 s \\
+Shortest training run (YOLOv8n, seed 2) & 100.3 s \\
+$\Delta_{\mathrm{ctl}}$ / shortest training run & 5.3\% \\
+$\Delta_{\mathrm{ctl}}$ / mean RT-DETR-L training run & 0.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Per-run results (best validation epoch); run IDs refer to the AutoMl database}
+\label{tab:runs}
+\centering
+\footnotesize
+\begin{tabular}{@{}rlcccccc@{}}
+\toprule
+Run & Configuration & Seed & Best epoch & mAP$_{50}$ & mAP$_{50:95}$ & Train (min) & $\Delta_{\mathrm{ctl}}$ (s) \\
+\midrule
+18 & YOLO11n & 0 & 30 & 0.956 & 0.800 & 1.94 & 5.18 \\
+19 & YOLO11n & 1 & 30 & 0.950 & 0.791 & 1.94 & 5.16 \\
+20 & YOLO11n & 2 & 29 & 0.953 & 0.793 & 1.89 & 5.16 \\
+33 & YOLOv8n & 0 & 28 & 0.954 & 0.779 & 1.77 & 5.15 \\
+34 & YOLOv8n & 1 & 28 & 0.945 & 0.782 & 1.69 & 5.15 \\
+35 & YOLOv8n & 2 & 29 & 0.947 & 0.786 & 1.67 & 5.15 \\
+39 & RT-DETR-L & 0 & 30 & 0.962 & 0.841 & 12.80 & 5.83 \\
+40 & RT-DETR-L & 1 & 30 & 0.963 & 0.848 & 12.70 & 5.80 \\
+41 & RT-DETR-L & 2 & 29 & 0.958 & 0.839 & 12.49 & 5.73 \\
+45 & Faster R-CNN R50-FPN & 0 & 22 & 0.928 & 0.738 & 15.29 & 5.15 \\
+46 & Faster R-CNN R50-FPN & 1 & 27 & 0.928 & 0.730 & 15.28 & 5.19 \\
+47 & Faster R-CNN R50-FPN & 2 & 10 & 0.929 & 0.735 & 15.15 & 5.16 \\
+36 & YOLO11n (scratch) & 0 & 30 & 0.772 & 0.534 & 1.95 & 5.50 \\
+37 & YOLO11n (scratch) & 1 & 29 & 0.717 & 0.483 & 1.93 & 5.27 \\
+38 & YOLO11n (scratch) & 2 & 30 & 0.750 & 0.512 & 1.98 & 5.24 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+% POINTS (300--500 words; interpret, do not repeat numbers):
+%  - Practice: with one MIG slice, YOLO11n gives ~94% of RT-DETR's mAP50:95
+%    (0.795/0.842) in ~15% of the time; RT-DETR when accuracy matters most.
+%  - Seed replication changes conclusions: the YOLO11n vs YOLOv8n mAP50 gap
+%    is within noise \cite{bouthillier2021variance}.
+%  - Why families differ: convergence speed at 30 epochs, batch-size
+%    differences forced by 35 GB, evaluator differences.
+%  - Threats to validity: one dataset; validation split used both for
+%    best-epoch selection and reporting (test split = future work); different
+%    evaluators (TorchMetrics vs Ultralytics); no GFLOPs for Faster R-CNN;
+%    only 3 seeds; one slice type.
+%  - System limitations: quota exhaustion fails queued runs instead of
+%    waiting; a single GPU pod means runs execute serially.
+%  - Ethics (only if you describe the LLM planner): aggregate dataset
+%    statistics are sent to an external model provider.
+
+% =====================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+% POINTS (200--300 words):
+%  - RQ1 answer in one sentence with numbers (15/15 runs end to end; RT-DETR-L
+%    0.842 best, YOLO11n 0.795 at 1.9 min).
+%  - RQ2 answer in one sentence (+0.285 mAP50:95 from pretraining;
+%    5.3 s control-plane overhead).
+%  - Future work: wait-on-quota scheduling; test-split and multi-dataset
+%    evaluation; HPO integration \cite{akiba2019optuna}; parallel runs across
+%    several MIG slices; checkpoint resume.
+
+% =====================================================================
+\section*{Code Availability}
+% Push the repository before submitting, or this link is empty.
+\noindent Source code: \url{https://github.com/SpideyPotter/automl}
+
+\section*{AI-Use Declaration}
+% Write this yourselves, truthfully. In this project an AI coding assistant
+% (Claude Code) was used for: code changes and debugging (incl. the Faster
+% R-CNN fix), running the experiments on the cluster, scripts that generate
+% the figures and result tables, reference verification, and this LaTeX
+% skeleton (tables, equations, algorithm, outlines). State what YOU wrote.
+
+\section*{Author Contributions}
+\noindent Name1: \\
+Name2: \\
+Name3:
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

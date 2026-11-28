@@ -34,6 +34,8 @@ header { min-height:64px; padding:0 max(24px,calc((100% - 1248px)/2 + 24px));
 header .brand { font-size:18px; letter-spacing:-.5px; margin:0; font-weight:700; }
 header .brand { color:var(--fg); }
 header .brand:hover { text-decoration:none; }
+header .who { display:flex; align-items:center; gap:10px; margin-left:16px; font-size:12px; color:var(--dim); }
+header .who button { padding:4px 10px; }
 header .meta { margin-left:auto; font-size:12px; color:var(--dim); }
 header nav { align-self:stretch; display:flex; align-items:stretch; gap:24px; }
 nav a { display:flex; align-items:center; padding:18px 0; color:var(--dim);
@@ -184,6 +186,13 @@ pre.log { background:#12151a; color:#d1d7e0; padding:18px; height:380px; overflo
   {% if health.scheduler_error %}
     <span class="note">⚠ scheduler: {{ health.scheduler_error }}</span>
   {% endif %}
+  {% endif %}
+  {% set me = request.state.user if request is defined and request.state.user is defined else none %}
+  {% if me %}
+  <form class="who" method="post" action="/ui/logout">
+    <span>{{ me.username }}{% if me.is_admin %} · admin{% endif %}</span>
+    <button class="ghost" type="submit">Sign out</button>
+  </form>
   {% endif %}
 </header>
 <main id="main-content">{% block body %}{% endblock %}</main>

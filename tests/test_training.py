@@ -208,6 +208,25 @@ def test_pretrained_custom_class_head(model):
 
 
 @GPU
+@pytest.mark.parametrize("model", list(TORCHVISION_MODELS))
+def test_pretrained_backbone_matches_torchvision_defaults(model):
+    """Trainable BatchNorm with eps=0 statistics made Faster R-CNN diverge."""
+    import torch
+    from torchvision.ops import FrozenBatchNorm2d
+
+    from automl.training.torchvision import build_model
+
+    network = build_model(
+        {"model": model, "pretrained": True, "weights_dir": str(ROOT / "weights")}, 2, 64
+    )
+    body = network.backbone.body
+    assert not any(isinstance(m, torch.nn.BatchNorm2d) for m in body.modules())
+    assert any(isinstance(m, FrozenBatchNorm2d) for m in body.modules())
+    for name, param in body.named_parameters():
+        assert param.requires_grad == name.startswith(("layer2", "layer3", "layer4")), name
+
+
+@GPU
 def test_perfect_predictions_have_perfect_map():
     import torch
 

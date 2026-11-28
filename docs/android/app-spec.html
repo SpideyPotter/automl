@@ -1,0 +1,775 @@
+<title>AutoMl Android App Spec</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,500..800&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a field manual. Sticky section index on the left, content column on the right;
+   each screen pairs a phone mockup with its spec. Detection-box corner brackets are the one motif. */
+:root {
+  --paper: #F6F8FB;      /* cool paper */
+  --panel: #FFFFFF;
+  --ink: #142033;        /* slate ink */
+  --ink-2: #4A5870;
+  --rule: #D6DDE8;
+  --cobalt: #2B54D6;     /* actions, links */
+  --box: #E8A400;        /* bounding-box amber: the motif */
+  --box-ink: #3A2A00;
+  --ok: #1E8A4C; --warn: #B86E00; --bad: #C4314B; --wait: #5B6B85;
+  --ok-bg: #E3F4EA; --warn-bg: #FFF1D9; --bad-bg: #FBE4E8; --wait-bg: #E8EDF5; --cob-bg: #E6ECFC;
+  --phone: #0F1726; --screen: #FFFFFF; --screen-2: #F1F4F9;
+  --display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #0E1522; --panel: #152033; --ink: #E4EAF4; --ink-2: #9AA8BF; --rule: #2A3850;
+  --cobalt: #7D9BFF; --box: #F5B82E; --box-ink: #2A1E00;
+  --ok: #5FD08E; --warn: #F0AE4B; --bad: #FF7D93; --wait: #9AA8BF;
+  --ok-bg: #143323; --warn-bg: #3A2A0E; --bad-bg: #3D1620; --wait-bg: #1E2A3F; --cob-bg: #1C2A52;
+  --phone: #05090F; --screen: #18233A; --screen-2: #1F2C45; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #0E1522; --panel: #152033; --ink: #E4EAF4; --ink-2: #9AA8BF; --rule: #2A3850;
+  --cobalt: #7D9BFF; --box: #F5B82E; --box-ink: #2A1E00;
+  --ok: #5FD08E; --warn: #F0AE4B; --bad: #FF7D93; --wait: #9AA8BF;
+  --ok-bg: #143323; --warn-bg: #3A2A0E; --bad-bg: #3D1620; --wait-bg: #1E2A3F; --cob-bg: #1C2A52;
+  --phone: #05090F; --screen: #18233A; --screen-2: #1F2C45; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--paper); color: var(--ink); font: 400 16px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+a { color: var(--cobalt) }
+:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px }
+code, .mono { font-family: var(--mono); font-size: .86em }
+code { background: var(--wait-bg); padding: .08em .35em; border-radius: 4px; overflow-wrap: anywhere }
+
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; padding-block: 40px 96px }
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 14px }
+nav.index p { margin: 0 0 8px; color: var(--ink-2); font-weight: 600 }
+nav.index ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+nav.index a { display: block; padding: 4px 8px; border-radius: 6px; text-decoration: none; color: var(--ink) }
+nav.index a:hover { background: var(--wait-bg) }
+nav.index .sub a { padding-left: 20px; color: var(--ink-2); font-size: 13px }
+main { min-width: 0 }
+
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.1; margin: 0 }
+h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 800; font-stretch: 80%; letter-spacing: -.01em }
+h2 { font-size: 1.9rem; font-weight: 700; font-stretch: 85%; margin-bottom: 12px }
+h3 { font-size: 1.25rem; font-weight: 700; font-stretch: 90% }
+p { margin: 0 0 12px; max-width: 68ch }
+section { padding-top: 56px; scroll-margin-top: 16px }
+.lede { font-size: 1.15rem; color: var(--ink-2); max-width: 60ch }
+
+/* the motif: detection-box brackets with a class tag */
+.det { position: relative; display: inline-block; padding: 10px 18px 12px }
+.det::before, .det::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  border: 3px solid var(--box);
+  clip-path: polygon(0 0, 22px 0, 22px 3px, 3px 3px, 3px 22px, 0 22px, 0 calc(100% - 22px), 3px calc(100% - 22px), 3px calc(100% - 3px), 22px calc(100% - 3px), 22px 100%, 0 100%,
+    0 0, 100% 0, 100% 22px, calc(100% - 3px) 22px, calc(100% - 3px) 3px, calc(100% - 22px) 3px, calc(100% - 22px) 0, 100% 0,
+    100% 100%, calc(100% - 22px) 100%, calc(100% - 22px) calc(100% - 3px), calc(100% - 3px) calc(100% - 3px), calc(100% - 3px) calc(100% - 22px), 100% calc(100% - 22px)); }
+.det::after { display: none }
+.tag { position: absolute; top: -13px; left: 0; background: var(--box); color: var(--box-ink); font: 500 12px/1 var(--mono); padding: 5px 7px; border-radius: 3px 3px 3px 0 }
+header.hero { padding-top: 8px }
+header.hero .det { margin: 18px 0 22px -18px }
+
+/* diagram */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin: 20px 0 8px }
+.node { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; min-width: 0; flex: 1 1 150px }
+.node b { display: block; font-family: var(--display); font-stretch: 90%; font-size: 1.05rem }
+.node span { color: var(--ink-2); font-size: 13px }
+.node.new { border: 2px dashed var(--box) }
+.arrow { flex: 0 0 34px; display: grid; place-items: center; color: var(--ink-2); font-size: 20px }
+@media (max-width: 700px) { .flow { flex-direction: column } .arrow { flex-basis: 26px; transform: rotate(90deg) } }
+
+/* tables */
+.tbl { overflow-x: auto; margin: 12px 0 20px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel) }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--rule) }
+th { font-weight: 600; color: var(--ink-2); background: var(--screen-2); white-space: nowrap }
+tr:last-child td { border-bottom: 0 }
+td.ep { white-space: nowrap; font-family: var(--mono); font-size: 13px }
+.verb { display: inline-block; min-width: 44px; font: 600 11px/1 var(--mono); padding: 4px 5px; border-radius: 4px; text-align: center; margin-right: 6px }
+.verb.get { background: var(--cob-bg); color: var(--cobalt) }
+.verb.post { background: var(--ok-bg); color: var(--ok) }
+.verb.sse { background: var(--warn-bg); color: var(--warn) }
+
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap }
+.p-ok { background: var(--ok-bg); color: var(--ok) } .p-warn { background: var(--warn-bg); color: var(--warn) }
+.p-bad { background: var(--bad-bg); color: var(--bad) } .p-wait { background: var(--wait-bg); color: var(--wait) }
+.p-cob { background: var(--cob-bg); color: var(--cobalt) } .p-box { background: var(--box); color: var(--box-ink) }
+
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 16px 0 }
+.rule { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; min-width: 0 }
+.rule h3 { font-size: 1.05rem; margin-bottom: 6px }
+.rule p { font-size: 14.5px; margin: 0 0 6px }
+.rule.todo { border-left: 4px solid var(--box) }
+pre { background: var(--phone); color: #DCE4F2; border-radius: 10px; padding: 14px 16px; overflow-x: auto; font: 13px/1.55 var(--mono); margin: 10px 0 18px }
+pre .k { color: #8FB0FF } pre .s { color: #F5C66A } pre .c { color: #7F8DA6 }
+
+/* screens */
+.screen { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 36px; padding-top: 40px; border-top: 1px solid var(--rule); margin-top: 40px; scroll-margin-top: 16px }
+.screen:first-of-type { border-top: 0; margin-top: 8px }
+@media (max-width: 900px) { .wrap { grid-template-columns: 1fr } nav.index { display: none } }
+@media (max-width: 760px) { .screen { grid-template-columns: 1fr } .phone { margin: 0 auto } }
+.spec h3 { margin-bottom: 6px }
+.spec .why { color: var(--ink-2) }
+.spec h4 { font: 600 14px/1.3 var(--body); margin: 18px 0 4px; color: var(--ink) }
+
+.phone { width: 300px; max-width: 100%; background: var(--phone); border-radius: 34px; padding: 10px; box-shadow: 0 18px 40px -22px rgba(10, 20, 40, .55) }
+.scr { background: var(--screen); border-radius: 26px; overflow: hidden; height: 600px; display: flex; flex-direction: column; font-size: 13px; line-height: 1.4; position: relative; color: var(--ink) }
+.sb { display: flex; justify-content: space-between; padding: 8px 18px 2px; font: 500 11px var(--mono); color: var(--ink-2) }
+.bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px 10px }
+.bar .t { font: 700 18px/1.2 var(--display); font-stretch: 90%; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bar .ic { width: 22px; text-align: center; color: var(--ink-2); font-size: 16px }
+.body { flex: 1; overflow: hidden; padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 10px }
+.lab { font-size: 11.5px; color: var(--ink-2); margin-bottom: 3px; font-weight: 500 }
+.in { border: 1px solid var(--rule); border-radius: 8px; padding: 9px 10px; background: var(--screen); color: var(--ink); min-height: 36px }
+.in.ph { color: var(--ink-2) }
+.in.area { min-height: 64px }
+.in.sel::after { content: "▾"; float: right; color: var(--ink-2) }
+.hint { font-size: 11px; color: var(--ink-2); margin-top: 3px }
+.err { font-size: 11.5px; color: var(--bad); margin-top: 3px }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.seg { display: flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden }
+.seg span { flex: 1; text-align: center; padding: 7px 4px; font-size: 12px }
+.seg .on { background: var(--cob-bg); color: var(--cobalt); font-weight: 600 }
+.sw { display: flex; align-items: center; justify-content: space-between }
+.sw i { width: 34px; height: 20px; border-radius: 10px; background: var(--cobalt); position: relative }
+.sw i::after { content: ""; position: absolute; right: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff }
+.btn { display: block; text-align: center; border-radius: 10px; padding: 11px; font-weight: 600; font-size: 13.5px }
+.btn.pri { background: var(--cobalt); color: #fff }
+:root[data-theme="dark"] .btn.pri { color: #0B1326 }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.pri { color: #0B1326 } }
+.btn.sec { border: 1px solid var(--rule); color: var(--cobalt) }
+.btn.dan { border: 1px solid var(--bad); color: var(--bad) }
+.btn.txt { color: var(--cobalt); padding: 6px }
+.btns { display: flex; gap: 8px } .btns .btn { flex: 1 }
+.foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px }
+.card { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 11px; background: var(--screen) }
+.card .top { display: flex; justify-content: space-between; gap: 8px; align-items: center }
+.card .nm { font-weight: 600 }
+.card .sub { color: var(--ink-2); font-size: 11.5px }
+.fab { position: absolute; right: 16px; bottom: 18px; background: var(--box); color: var(--box-ink); border-radius: 16px; padding: 13px 16px; font-weight: 700; font-size: 13px; box-shadow: 0 6px 16px -6px rgba(0,0,0,.4) }
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--rule); margin: 0 -14px; padding: 0 14px }
+.tabs span { padding: 8px 10px; font-size: 12.5px; color: var(--ink-2) }
+.tabs .on { color: var(--cobalt); border-bottom: 2px solid var(--cobalt); font-weight: 600 }
+.lb { display: grid; grid-template-columns: 18px 1fr auto; gap: 6px 8px; align-items: center; font-variant-numeric: tabular-nums }
+.lb .r { font: 600 12px var(--mono); color: var(--ink-2) }
+.lb .v { font: 600 13px var(--mono) }
+.lb .m { min-width: 0 } .lb .m b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.meter { height: 5px; background: var(--screen-2); border-radius: 3px; overflow: hidden; margin-top: 3px }
+.meter i { display: block; height: 100% ; background: var(--cobalt) }
+.banner { border-radius: 8px; padding: 8px 10px; font-size: 12px }
+.chart { border: 1px solid var(--rule); border-radius: 10px; padding: 8px }
+.chart svg { display: block; width: 100%; height: auto }
+.log { background: var(--phone); color: #C9D3E4; border-radius: 8px; padding: 8px; font: 10.5px/1.5 var(--mono); white-space: pre; overflow: hidden }
+.bubble { border-radius: 12px; padding: 8px 10px; max-width: 86% }
+.bubble.me { align-self: flex-end; background: var(--cob-bg) }
+.bubble.ai { align-self: flex-start; background: var(--screen-2) }
+.src { font-size: 10.5px; color: var(--ink-2); margin-top: 4px }
+.steps { display: grid; gap: 6px }
+.step { display: grid; grid-template-columns: 16px 1fr; gap: 8px; font-size: 12px }
+.dot { width: 12px; height: 12px; border-radius: 50%; margin-top: 3px }
+.sheet { position: absolute; inset: auto 0 0 0; background: var(--screen); border-top: 1px solid var(--rule); border-radius: 18px 18px 0 0; padding: 14px; box-shadow: 0 -10px 30px -12px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 8px }
+.scrim { position: absolute; inset: 0; background: rgba(10, 18, 32, .42) }
+.handle { width: 36px; height: 4px; border-radius: 2px; background: var(--rule); margin: 0 auto 4px }
+.ex { font-size: 12px; color: var(--ink-2); text-align: center; margin-top: 8px }
+
+.order { counter-reset: s; list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px }
+.order li { counter-increment: s; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px }
+.order li::before { content: counter(s); font: 800 22px/1 var(--display); color: var(--box); font-stretch: 80% }
+.order b { display: block }
+.order span { color: var(--ink-2); font-size: 14.5px }
+.small { font-size: 13.5px; color: var(--ink-2) }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+html { scroll-behavior: smooth }
+</style>
+
+<div class="wrap">
+<nav class="index" aria-label="Sections">
+  <p>AutoMl for Android</p>
+  <ol>
+    <li><a href="#shape">How the app connects</a></li>
+    <li><a href="#rules">API rules</a></li>
+    <li><a href="#endpoints">Endpoint list</a></li>
+    <li><a href="#states">Status badges</a></li>
+    <li><a href="#screens">Screens</a></li>
+    <li class="sub"><a href="#s-connect">Connect</a></li>
+    <li class="sub"><a href="#s-studies">Studies</a></li>
+    <li class="sub"><a href="#s-new">New study</a></li>
+    <li class="sub"><a href="#s-study">Study</a></li>
+    <li class="sub"><a href="#s-add">Add experiments</a></li>
+    <li class="sub"><a href="#s-plan">Plan with assistant</a></li>
+    <li class="sub"><a href="#s-run">Run</a></li>
+    <li class="sub"><a href="#s-ask">Ask</a></li>
+    <li class="sub"><a href="#s-model">Request a model</a></li>
+    <li class="sub"><a href="#s-review">Review a model</a></li>
+    <li class="sub"><a href="#s-server">Server</a></li>
+    <li><a href="#build">Build order</a></li>
+    <li><a href="#gaps">Server work first</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <div class="det"><span class="tag">android_app 0.97</span><h1>AutoMl for Android</h1></div>
+  <p class="lede">A phone client for the AutoMl control plane: start studies, queue experiments, watch training live, ask about results, and approve models the coding agent writes. This page lists the API rules the app must follow, every screen with its forms and buttons, and the endpoint each control calls.</p>
+  <p class="small">The endpoints are taken from <code>automl/api/app.py</code> as it is today. Items marked <span class="pill p-box">add on server</span> don't exist yet and have to be built before the app can ship.</p>
+</header>
+
+<section id="shape">
+  <h2>How the app connects</h2>
+  <p>The phone talks only to the AutoMl API. Training, the coding agent and the LLM calls all run on the server, so the app holds no model code and no API keys.</p>
+  <div class="flow" role="img" aria-label="Android app to HTTPS gateway to AutoMl API, which drives the GPU pod and the LLM">
+    <div class="node"><b>Android app</b><span>Kotlin, Jetpack Compose</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node new"><b>HTTPS gateway</b><span>TLS and login. Add on server.</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node"><b>AutoMl API</b><span>FastAPI on the DGX head node, port 8000</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="node"><b>GPU pod and LLM</b><span>automl-trainer pod (MIG slice), Groq</span></div>
+  </div>
+  <h3 style="margin-top:20px">Recommended stack</h3>
+  <div class="tbl"><table>
+    <tr><th>Job</th><th>Library</th><th>Why</th></tr>
+    <tr><td>UI</td><td>Jetpack Compose, Material 3</td><td>Forms, sheets and lists below map to stock components.</td></tr>
+    <tr><td>HTTP</td><td>Retrofit + OkHttp + kotlinx.serialization</td><td>One interface per endpoint group; an OkHttp interceptor adds the token.</td></tr>
+    <tr><td>Live training</td><td>okhttp-sse (<code>EventSource</code>)</td><td>The server streams metrics and logs as server-sent events.</td></tr>
+    <tr><td>Charts</td><td>Vico</td><td>Loss and mAP curves per epoch.</td></tr>
+    <tr><td>Background checks</td><td>WorkManager</td><td>Polls the server when the app is closed, until push notifications exist.</td></tr>
+    <tr><td>Token storage</td><td>EncryptedSharedPreferences or DataStore + Keystore</td><td>The token can approve code that runs on the GPU. Treat it like a password.</td></tr>
+  </table></div>
+</section>
+
+<section id="rules">
+  <h2>API rules</h2>
+  <p>Rules the client must follow. The ones with an amber edge need server work first.</p>
+  <div class="rules">
+    <div class="rule"><h3>Base URL is a setting</h3><p>Never hard-code it. The user enters it on the Connect screen, for example <code>https://automl.example.edu</code>. Store it with the token.</p></div>
+    <div class="rule"><h3>A bearer token on every call</h3><p>Send <code>Authorization: Bearer &lt;token&gt;</code> on every request. Get the token from <code>POST /auth/token</code>. It lasts 90 days; a 401 means it expired or was revoked, so go back to Connect. The server must be started with sign-in on (<code>automl start dgx --auth</code>).</p></div>
+    <div class="rule todo"><h3>HTTPS</h3><p>The API itself speaks plain HTTP and listens on 127.0.0.1. Put a TLS reverse proxy in front of it before phones connect from outside the lab. <span class="pill p-box">add on server</span></p></div>
+    <div class="rule"><h3>JSON in, JSON out</h3><p>Send <code>Content-Type: application/json</code> to the JSON endpoints. Never call the <code>/ui/...</code> routes: they take HTML forms and answer with redirects.</p></div>
+    <div class="rule"><h3>Ids are integers</h3><p>Studies, datasets, runs and adapters each have their own integer id. Timestamps are ISO 8601 without a timezone: treat them as UTC.</p></div>
+    <div class="rule"><h3>Read errors from <code>detail</code></h3><p>A 400, 404, 409 or 503 returns <code>{"detail": "message"}</code>. Show the message as it is, because the server writes it for people. A 422 returns <code>detail</code> as a list of field errors. Map each one's <code>loc</code> to its form field.</p></div>
+    <div class="rule"><h3>Status codes</h3><p><b>400</b> bad input. <b>401</b> signed out. <b>403</b> admins only. <b>404</b> not found. <b>409</b> wrong state (already finished, not awaiting approval). <b>503</b> the assistant has no LLM key. Offer a retry only on 503 and network errors.</p></div>
+    <div class="rule"><h3>Poll politely</h3><p>Dataset fetching: every 3 s. A study with active runs: every 5 s. An adapter that is generating or in its smoke test: every 10 s. Stop polling when the screen is hidden or the status is final.</p></div>
+    <div class="rule"><h3>Stream live runs</h3><p>On the Run screen, load history from <code>/events</code>, then open <code>/metrics/stream</code>. Close the stream on the <code>end</code> event or when the screen leaves. Reconnect with backoff (1, 2, 4, max 30 s).</p></div>
+    <div class="rule"><h3>The client keeps chat history</h3><p>The server is stateless for chat. Send the last 20 turns at most, and each message at most 4000 characters.</p></div>
+    <div class="rule"><h3>Confirm what can't be undone</h3><p>Cancel run, cancel study, approve model and reject model each need a confirmation sheet that names exactly what will happen.</p></div>
+    <div class="rule"><h3>Approve is admin only</h3><p>An approved adapter is Python that runs on the GPU. The server returns 403 "only an admin can do this" to members on <code>/approve</code>, <code>/reject</code> and <code>/admin/setup</code>. Read <code>role</code> from <code>/auth/me</code> and hide those buttons for members.</p></div>
+    <div class="rule"><h3>Long calls</h3><p><code>experiment-plan</code> and <code>chat</code> wait on the LLM: allow 60 s. <code>/admin/setup</code> can take 30 min: run it as a background job with a progress notice.</p></div>
+  </div>
+  <h3>Error handling in Kotlin</h3>
+<pre><span class="k">sealed interface</span> ApiError {
+  <span class="k">data class</span> Message(<span class="k">val</span> status: Int, <span class="k">val</span> text: String) : ApiError   <span class="c">// 400 404 409 503: {"detail": "..."}</span>
+  <span class="k">data class</span> Fields(<span class="k">val</span> byField: Map&lt;String, String&gt;) : ApiError  <span class="c">// 422: detail[].loc -&gt; form field</span>
+  <span class="k">object</span> Offline : ApiError                                         <span class="c">// IOException: "Can't reach the server"</span>
+  <span class="k">object</span> SignedOut : ApiError                                       <span class="c">// 401: back to Connect</span>
+}</pre>
+</section>
+
+<section id="endpoints">
+  <h2>Endpoint list</h2>
+  <p>Every endpoint the app uses, grouped by screen. Paths are relative to the base URL.</p>
+  <div class="tbl"><table>
+    <tr><th>Call</th><th>Body or query</th><th>Returns</th><th>Used on</th></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/healthz</td><td>none</td><td><code>ok, profile, backend, capacity {free, total}, scheduler_error</code></td><td>Connect, Server</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/auth/token</td><td><code>{username, password, label}</code> (label: device name)</td><td><code>{token, token_type, username, role, expires_at}</code>; 401 "wrong username or password"</td><td>Connect</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/auth/me</td><td>none</td><td><code>{auth, username, role}</code></td><td>Every launch, Server</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/auth/logout</td><td>none</td><td><code>{signed_out}</code>; the token stops working</td><td>Server</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/studies</td><td>none</td><td><code>[{id, name, status, dataset_id, runs, created_at}]</code></td><td>Studies</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies</td><td><code>{name, dataset: {url, source}}</code> or <code>{name, dataset_id}</code></td><td><code>{id, name, status}</code></td><td>New study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/datasets</td><td>none</td><td><code>[{id, url, source, status, n_classes, error}]</code></td><td>New study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/datasets/{id}</td><td>none</td><td><code>status, n_classes, class_names, stats, error</code></td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}</td><td>none</td><td><code>study, dataset, runs[], leaderboard[]</code></td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/repair-dataset</td><td><code>{strategy: "split_train" | "use_test"}</code></td><td><code>{dataset_id, status}</code></td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/cancel</td><td>none</td><td><code>{cancelled}</code></td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/training/models</td><td>none</td><td><code>engines[{name, models[]}]</code></td><td>Add experiments</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/experiments</td><td><code>{models: [ModelConfig]}</code></td><td><code>{created: [{id, name, model}]}</code></td><td>Add experiments, Plan</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/experiment-plan</td><td><code>{goal}</code></td><td><code>{summary, models: [ModelConfig]}</code></td><td>Plan with assistant</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/assistant/status</td><td>none</td><td><code>{available, detail, model}</code></td><td>Study (hide assistant buttons when false)</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/chat</td><td><code>{question, history: [{role, content}]}</code></td><td><code>{answer, model, tool_calls[]}</code></td><td>Ask</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/runs/{id}</td><td>none</td><td><code>state, config, epochs_done, metrics, per_class, diagnosis, artifacts[]</code></td><td>Run</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/runs/{id}/events</td><td>none</td><td><code>{events: [{kind, epoch, losses, metrics}]}</code></td><td>Run (history)</td></tr>
+    <tr><td class="ep"><span class="verb sse">SSE</span>/runs/{id}/metrics/stream</td><td>none</td><td>events named by <code>kind</code> (<code>epoch</code>, ...), then <code>end</code></td><td>Run (live)</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/runs/{id}/logs?tail=200</td><td>tail</td><td><code>{lines: []}</code></td><td>Run, Logs tab</td></tr>
+    <tr><td class="ep"><span class="verb sse">SSE</span>/runs/{id}/logs/stream</td><td>none</td><td><code>log</code> events, then <code>end</code></td><td>Run, Logs tab</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/runs/{id}/convergence</td><td>none</td><td><code>verdict, detail, best_epoch, epochs_past_best</code></td><td>Run</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/runs/{id}/artifact?path=</td><td>path from <code>artifacts[]</code></td><td>image file</td><td>Run, Plots tab</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/runs/{id}/weights</td><td>none</td><td><code>best.pt</code> file (404 until one exists)</td><td>Run</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/runs/{id}/cancel</td><td>none</td><td><code>{cancelled}</code>; 409 if already finished</td><td>Run</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}/compare?a=&amp;b=</td><td>two run ids</td><td>metric deltas, arg diff, per-class movement</td><td>Study, Compare</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/adapters</td><td><code>{model, description}</code></td><td>202 with the adapter (no code yet)</td><td>Request a model</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}/adapters</td><td>none</td><td><code>[{id, model, status, summary, attempts, ...}]</code> newest first, without code</td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/adapters/{id}</td><td>none</td><td><code>status, attempts[], summary, weights_url, code, code_sha256, error</code></td><td>Review a model</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/adapters/{id}/approve</td><td>none</td><td>the adapter; 409 if not awaiting approval or the file changed</td><td>Review a model</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/adapters/{id}/reject</td><td>none</td><td>the adapter; 409 if already decided</td><td>Review a model</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/admin/setup?force=</td><td>force: bool</td><td><code>{ok, output}</code></td><td>Server (admin)</td></tr>
+  </table></div>
+  <h3>ModelConfig, the body of one experiment</h3>
+<pre>{
+  <span class="s">"model"</span>: <span class="s">"yolo11n.pt"</span>,        <span class="c">// required, from GET /training/models</span>
+  <span class="s">"engine"</span>: <span class="s">"auto"</span>,            <span class="c">// leave "auto": the server picks ultralytics / torchvision / generated</span>
+  <span class="s">"name"</span>: <span class="k">null</span>,               <span class="c">// optional; unique within the study</span>
+  <span class="s">"pretrained"</span>: <span class="k">true</span>,
+  <span class="s">"epochs"</span>: 50,                <span class="c">// 1 to 1000</span>
+  <span class="s">"imgsz"</span>: 640,                <span class="c">// 32 to 2048; RT-DETR needs 128 or more</span>
+  <span class="s">"batch"</span>: <span class="k">null</span>,              <span class="c">// null = server default for that model size</span>
+  <span class="s">"args"</span>: { <span class="s">"optimizer"</span>: <span class="s">"AdamW"</span>, <span class="s">"lr0"</span>: 0.001, <span class="s">"patience"</span>: 20, <span class="s">"seed"</span>: 0, <span class="s">"cos_lr"</span>: <span class="k">true</span> }
+}                                  <span class="c">// omit any arg the user left blank</span></pre>
+</section>
+
+<section id="states">
+  <h2>Status badges</h2>
+  <p>Every status the server sends, and how the app shows it. Use the same badge everywhere the status appears.</p>
+  <div class="tbl"><table>
+    <tr><th>Object</th><th>Status and badge</th><th>Final?</th></tr>
+    <tr><td>Dataset</td><td><span class="pill p-wait">pending</span> <span class="pill p-cob">fetching</span> <span class="pill p-cob">validating</span> <span class="pill p-ok">ready</span> <span class="pill p-bad">failed</span></td><td>ready, failed</td></tr>
+    <tr><td>Study</td><td><span class="pill p-wait">pending</span> <span class="pill p-cob">running</span> <span class="pill p-ok">done</span> <span class="pill p-bad">failed</span></td><td>done, failed</td></tr>
+    <tr><td>Run</td><td><span class="pill p-wait">queued #2</span> <span class="pill p-wait">submitted</span> <span class="pill p-cob">running 14/50</span> <span class="pill p-ok">succeeded</span> <span class="pill p-bad">failed</span> <span class="pill p-wait">cancelled</span></td><td>succeeded, failed, cancelled</td></tr>
+    <tr><td>Generated model</td><td><span class="pill p-cob">writing code</span> <span class="pill p-cob">smoke test</span> <span class="pill p-box">needs your review</span> <span class="pill p-ok">approved</span> <span class="pill p-wait">rejected</span> <span class="pill p-bad">failed</span></td><td>approved, rejected, failed</td></tr>
+  </table></div>
+  <p class="small">The server sends the generated-model statuses as <code>generating</code>, <code>smoke_test</code> and <code>awaiting_approval</code>. Show them with the plain labels above. For a queued run, show its place from the leaderboard's <code>queue_position</code>.</p>
+</section>
+
+<section id="screens">
+  <h2>Screens</h2>
+  <p>Eleven screens. Each one lists its fields with their validation, its buttons with the call each makes, and what to show when it's empty or something fails. Data in the mockups is an example.</p>
+
+  <!-- CONNECT -->
+  <div class="screen" id="s-connect">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="t">Connect to AutoMl</span></div>
+      <div class="body">
+        <p style="color:var(--ink-2);margin:0">Your lab's AutoMl server runs the training. Sign in to it.</p>
+        <div><div class="lab">Server address</div><div class="in">https://automl.lab.example.edu</div></div>
+        <div><div class="lab">Username</div><div class="in">lab-admin</div></div>
+        <div><div class="lab">Password</div><div class="in">••••••••••</div></div>
+        <div class="banner p-bad">Can't reach the server. Check the address and that you're on the lab network.</div>
+        <div class="foot"><span class="btn pri">Sign in</span><span class="btn txt">Test connection</span></div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Connect</h3>
+      <p class="why">First launch, and whenever the token is missing or the server returns 401.</p>
+      <h4>Fields</h4>
+      <div class="tbl"><table>
+        <tr><th>Field</th><th>Rule</th></tr>
+        <tr><td>Server address</td><td>Required. Must start with <code>https://</code>. Remove a trailing slash.</td></tr>
+        <tr><td>Username, password</td><td>Required. Never stored. Only the returned token is kept.</td></tr>
+      </table></div>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Sign in</td><td><span class="verb post">POST</span><code>/auth/token</code>, then <code>GET /healthz</code>. On success, store the token and role and open Studies.</td></tr>
+        <tr><td>Test connection</td><td><span class="verb get">GET</span><code>/healthz</code> only. Shows "Connected to the dgx server" (from <code>profile</code>) or the error.</td></tr>
+      </table></div>
+      <h4>When it fails</h4>
+      <p>Network error: "Can't reach the server. Check the address and that you're on the lab network." 401: "That username and password didn't match." <code>scheduler_error</code> set: sign in anyway and show a warning banner on Studies.</p>
+    </div>
+  </div>
+
+  <!-- STUDIES -->
+  <div class="screen" id="s-studies">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="t">Studies</span><span class="ic" aria-hidden="true">⚙</span></div>
+      <div class="body">
+        <div class="banner p-wait">GPU: 1 of 1 free</div>
+        <div class="card"><div class="top"><span class="nm">drones</span><span class="pill p-cob">running</span></div><div class="sub">4 runs · dataset 12</div></div>
+        <div class="card"><div class="top"><span class="nm">helmet-check</span><span class="pill p-ok">done</span></div><div class="sub">6 runs · dataset 9</div></div>
+        <div class="card"><div class="top"><span class="nm">pcb-defects</span><span class="pill p-bad">failed</span></div><div class="sub">2 runs · dataset 7</div></div>
+        <div class="card"><div class="top"><span class="nm">parking-lot</span><span class="pill p-wait">pending</span></div><div class="sub">0 runs · dataset 14</div></div>
+      </div>
+      <span class="fab">+ New study</span>
+    </div></div>
+    <div class="spec">
+      <h3>Studies</h3>
+      <p class="why">Home screen. One card per study, newest first. <span class="verb get">GET</span><code>/studies</code>, with the GPU line from <code>/healthz</code> <code>capacity</code>.</p>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>+ New study</td><td>Opens New study.</td></tr>
+        <tr><td>Tap a card</td><td>Opens that study.</td></tr>
+        <tr><td>Settings (gear)</td><td>Opens Server.</td></tr>
+        <tr><td>Pull to refresh</td><td>Reloads the list and the GPU line.</td></tr>
+      </table></div>
+      <h4>Empty</h4>
+      <p>"No studies yet. A study is one dataset and the models you train on it." with a <b>Create your first study</b> button.</p>
+    </div>
+  </div>
+
+  <!-- NEW STUDY -->
+  <div class="screen" id="s-new">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">✕</span><span class="t">New study</span></div>
+      <div class="body">
+        <div><div class="lab">Study name</div><div class="in">drones</div></div>
+        <div><div class="lab">Dataset</div><div class="seg"><span class="on">Add a link</span><span>Use one I added</span></div></div>
+        <div><div class="lab">Dataset link</div><div class="in">https://universe.roboflow.com/…/drone-detection/3</div><div class="hint">A zip URL, Roboflow, Hugging Face or Google Drive link</div></div>
+        <div><div class="lab">Source</div><div class="in sel">Detect from link</div></div>
+        <div class="foot"><span class="btn pri">Create study</span></div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>New study</h3>
+      <p class="why">Creates a study. Experiments are added afterwards from the Study screen.</p>
+      <h4>Fields</h4>
+      <div class="tbl"><table>
+        <tr><th>Field</th><th>Sends</th><th>Rule</th></tr>
+        <tr><td>Study name</td><td><code>name</code></td><td>Required.</td></tr>
+        <tr><td>Dataset (segmented)</td><td>chooses the field below</td><td>Exactly one: a new link or an existing dataset.</td></tr>
+        <tr><td>Dataset link</td><td><code>dataset.url</code></td><td>Required for "Add a link". Must be a URL.</td></tr>
+        <tr><td>Source</td><td><code>dataset.source</code></td><td><code>auto</code> (Detect from link), <code>http</code>, <code>roboflow</code>, <code>huggingface</code>, <code>gdrive</code>.</td></tr>
+        <tr><td>Existing dataset (picker)</td><td><code>dataset_id</code></td><td>From <code>GET /datasets</code>. List only <code>ready</code> ones, labelled with their link and class count.</td></tr>
+      </table></div>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Create study</td><td><span class="verb post">POST</span><code>/studies</code>, then opens the new study. The dataset downloads in the background.</td></tr>
+        <tr><td>Close (✕)</td><td>Discards the form. Ask first if anything was typed.</td></tr>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- STUDY -->
+  <div class="screen" id="s-study">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">‹</span><span class="t">drones</span><span class="ic" aria-hidden="true">⋮</span></div>
+      <div class="body">
+        <div class="card"><div class="top"><span class="nm">Dataset 12</span><span class="pill p-ok">ready</span></div><div class="sub">1 class: drone · 1,240 train · 310 val images</div></div>
+        <div class="tabs"><span class="on">Leaderboard</span><span>Runs</span><span>Models</span></div>
+        <div class="lb">
+          <span class="r">1</span><div class="m"><b>rtdetr-l</b><div class="meter"><i style="width:71%"></i></div></div><span class="v">0.712</span>
+          <span class="r">2</span><div class="m"><b>yolo11s</b><div class="meter"><i style="width:66%"></i></div></div><span class="v">0.658</span>
+          <span class="r">3</span><div class="m"><b>yolo11n</b><div class="meter"><i style="width:59%"></i></div></div><span class="v">0.594</span>
+          <span class="r">–</span><div class="m"><b>fasterrcnn_mobilenet…</b><span class="pill p-cob">running 14/50</span></div><span class="v">–</span>
+        </div>
+        <div class="small" style="font-size:11px;color:var(--ink-2)">mAP50-95 on val</div>
+        <div class="foot">
+          <span class="btn pri">Add experiments</span>
+          <div class="btns"><span class="btn sec">Plan with assistant</span><span class="btn sec">Ask</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Study</h3>
+      <p class="why">The center of the app. <span class="verb get">GET</span><code>/studies/{id}</code>, refreshed every 5 s while any run is queued or running.</p>
+      <h4>Sections</h4>
+      <div class="tbl"><table>
+        <tr><th>Part</th><th>Shows</th></tr>
+        <tr><td>Dataset card</td><td>Status, classes, image counts from <code>dataset.stats</code>. While fetching, poll <code>/datasets/{id}</code> every 3 s.</td></tr>
+        <tr><td>Leaderboard tab</td><td>Ranked by <code>map50_95</code>. Tap a row for its Run. A sort menu offers mAP, mAP per GFLOP and training minutes.</td></tr>
+        <tr><td>Runs tab</td><td>Every run with its state badge and <code>epochs_done</code>.</td></tr>
+        <tr><td>Models tab</td><td>Models the coding agent wrote for this study, with their status, from <code>GET /studies/{id}/adapters</code>.</td></tr>
+      </table></div>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Add experiments</td><td>Opens Add experiments. Disabled until the dataset is ready.</td></tr>
+        <tr><td>Plan with assistant</td><td>Opens Plan. Hidden when <code>/assistant/status</code> says unavailable.</td></tr>
+        <tr><td>Ask</td><td>Opens Ask. Hidden the same way.</td></tr>
+        <tr><td>⋮ Compare two runs</td><td>Pick two rows, then <code>GET /studies/{id}/compare?a=&amp;b=</code>.</td></tr>
+        <tr><td>⋮ Request a model</td><td>Opens Request a model.</td></tr>
+        <tr><td>⋮ Cancel all runs</td><td>Confirmation sheet: "Cancel 2 queued and 1 running run? Finished runs are kept." Then <span class="verb post">POST</span><code>/studies/{id}/cancel</code>.</td></tr>
+      </table></div>
+      <h4>Dataset has no validation split</h4>
+      <p>When the dataset fails for that reason, show a card with two buttons. <b>Split train into train and val</b> sends <code>{"strategy": "split_train"}</code>. <b>Use the test split as val</b> sends <code>{"strategy": "use_test"}</code>. Both go to <span class="verb post">POST</span><code>/studies/{id}/repair-dataset</code>.</p>
+      <h4>Empty</h4>
+      <p>"No experiments yet. Add a model to train on this dataset."</p>
+    </div>
+  </div>
+
+  <!-- ADD EXPERIMENTS -->
+  <div class="screen" id="s-add">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">✕</span><span class="t">Add experiments</span></div>
+      <div class="body">
+        <div><div class="lab">Models</div><div class="in" style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill p-cob">yolo11m.pt ✕</span><span class="pill p-cob">rtdetr-l.pt ✕</span><span style="color:var(--ink-2)">+ Add</span></div><div class="hint">One experiment per model</div></div>
+        <div class="row2">
+          <div><div class="lab">Epochs</div><div class="in">50</div></div>
+          <div><div class="lab">Image size</div><div class="in sel">640</div></div>
+        </div>
+        <div class="sw"><span>Start from pretrained weights</span><i aria-hidden="true"></i></div>
+        <div><div class="lab">Batch size</div><div class="in ph">Server default</div></div>
+        <div class="card"><div class="top"><span class="nm">Advanced</span><span style="color:var(--ink-2)">▸</span></div><div class="sub">Optimizer, learning rate, patience, seed, augmentation</div></div>
+        <div class="foot"><span class="btn pri">Queue 2 experiments</span></div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Add experiments</h3>
+      <p class="why">Builds one <code>ModelConfig</code> per chosen model and sends them together.</p>
+      <h4>Fields</h4>
+      <div class="tbl"><table>
+        <tr><th>Field</th><th>Sends</th><th>Rule</th></tr>
+        <tr><td>Models (multi-select)</td><td><code>model</code></td><td>At least one. A searchable sheet grouped by engine from <code>GET /training/models</code>: YOLO and RT-DETR, Torchvision, Generated (approved).</td></tr>
+        <tr><td>Epochs</td><td><code>epochs</code></td><td>Whole number 1 to 1000. Default 50.</td></tr>
+        <tr><td>Image size</td><td><code>imgsz</code></td><td>Picker: 320, 416, 512, 640, 800, 1024, or a custom 32 to 2048. RT-DETR needs 128 or more.</td></tr>
+        <tr><td>Pretrained</td><td><code>pretrained</code></td><td>On by default. Off is refused for YOLO <code>.pt</code> files and for generated models with no checkpoint; show the server's message.</td></tr>
+        <tr><td>Batch size</td><td><code>batch</code></td><td>Blank means null (server default). Otherwise a whole number of 1 or more.</td></tr>
+        <tr><td>Optimizer</td><td><code>args.optimizer</code></td><td>Blank, SGD, Adam, AdamW, auto.</td></tr>
+        <tr><td>Learning rate</td><td><code>args.lr0</code></td><td>Decimal, for example 0.001. Blank leaves it out.</td></tr>
+        <tr><td>Patience, seed</td><td><code>args.patience</code>, <code>args.seed</code></td><td>Whole numbers. Blank leaves them out.</td></tr>
+        <tr><td>Mosaic, mixup</td><td><code>args.mosaic</code>, <code>args.mixup</code></td><td>Decimal 0 to 1. YOLO only: hide them when only Torchvision or generated models are chosen.</td></tr>
+        <tr><td>Cosine schedule</td><td><code>args.cos_lr</code></td><td>Switch. Off leaves it out.</td></tr>
+      </table></div>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Queue N experiments</td><td><span class="verb post">POST</span><code>/studies/{id}/experiments</code>. The label counts the chosen models. On success: toast "Queued 2 experiments", back to Study.</td></tr>
+        <tr><td>Model not listed?</td><td>Link at the bottom of the model sheet. Opens Request a model with the search text filled in.</td></tr>
+      </table></div>
+      <h4>When it fails</h4>
+      <p>400 from the server ("not allow-listed Ultralytics train args ...", "RT-DETR requires imgsz &gt;= 128 ..."): show it in a banner above the button and keep the form as it is.</p>
+    </div>
+  </div>
+
+  <!-- PLAN -->
+  <div class="screen" id="s-plan">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">✕</span><span class="t">Plan with assistant</span></div>
+      <div class="body">
+        <div><div class="lab">What do you want from this study?</div><div class="in area">Fastest model that still finds small drones, for a Jetson Orin.</div></div>
+        <div class="card" style="background:var(--screen-2)"><div class="sub" style="color:var(--ink)">Small, fast models at a larger image size so small drones stay visible.</div></div>
+        <div class="card"><div class="top"><span class="nm">yolo11n.pt</span><span class="sub">80 ep · 960 px</span></div></div>
+        <div class="card"><div class="top"><span class="nm">yolo11s.pt</span><span class="sub">80 ep · 960 px</span></div></div>
+        <div class="card"><div class="top"><span class="nm">ssdlite320_mobilenet…</span><span class="sub">60 ep · 320 px</span></div></div>
+        <div class="foot"><span class="btn pri">Queue these 3 experiments</span><span class="btn txt">Edit before queueing</span></div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Plan with assistant</h3>
+      <p class="why">The assistant proposes experiments. Nothing is queued until the person taps Queue.</p>
+      <h4>Fields</h4>
+      <div class="tbl"><table>
+        <tr><th>Field</th><th>Sends</th><th>Rule</th></tr>
+        <tr><td>Goal</td><td><code>goal</code></td><td>Required, 1 to 2000 characters. Placeholder: "For example: the most accurate model that trains in under an hour".</td></tr>
+      </table></div>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Make a plan</td><td><span class="verb post">POST</span><code>/studies/{id}/experiment-plan</code>. Can take 60 s: show "Planning…" and disable the button.</td></tr>
+        <tr><td>Queue these N experiments</td><td>Sends the returned <code>models</code> as they are to <span class="verb post">POST</span><code>/studies/{id}/experiments</code>.</td></tr>
+        <tr><td>Edit before queueing</td><td>Opens Add experiments with the plan filled in.</td></tr>
+        <tr><td>Swipe a row away</td><td>Removes that experiment from the plan.</td></tr>
+      </table></div>
+      <h4>When it fails</h4>
+      <p>409 "dataset must be ready": "Wait for the dataset to finish downloading, then plan." 503: "The assistant isn't set up on this server."</p>
+    </div>
+  </div>
+
+  <!-- RUN -->
+  <div class="screen" id="s-run">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">‹</span><span class="t">fasterrcnn_mobilenet_v3…</span></div>
+      <div class="body">
+        <div class="top" style="display:flex;justify-content:space-between;align-items:center"><span class="pill p-cob">running 14/50</span><span class="sub" style="color:var(--ink-2);font-size:11.5px">mAP50-95 0.41</span></div>
+        <div class="tabs"><span class="on">Curves</span><span>Logs</span><span>Classes</span><span>Plots</span></div>
+        <div class="chart">
+          <svg viewBox="0 0 260 120" role="img" aria-label="Example loss falling and mAP rising over 14 epochs">
+            <line x1="24" y1="100" x2="254" y2="100" stroke="var(--rule)" stroke-width="1"/>
+            <line x1="24" y1="60" x2="254" y2="60" stroke="var(--rule)" stroke-width=".5"/>
+            <line x1="24" y1="20" x2="254" y2="20" stroke="var(--rule)" stroke-width=".5"/>
+            <polyline fill="none" stroke="var(--bad)" stroke-width="2" points="24,22 40,40 57,52 73,60 90,66 106,70 123,74 139,77 155,79 172,81 188,82 205,83 221,84 238,85"/>
+            <polyline fill="none" stroke="var(--cobalt)" stroke-width="2" points="24,98 40,90 57,82 73,75 90,70 106,66 123,63 139,61 155,60 172,59 188,58 205,58 221,57 238,57"/>
+            <circle cx="238" cy="57" r="3.5" fill="var(--cobalt)"/>
+            <text x="4" y="24" font-size="9" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace">1.0</text>
+            <text x="4" y="103" font-size="9" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace">0</text>
+            <text x="200" y="114" font-size="9" fill="var(--ink-2)" font-family="IBM Plex Mono, monospace">epoch 14</text>
+          </svg>
+          <div class="sub" style="font-size:11px;color:var(--ink-2)"><span style="color:var(--bad)">■</span> loss <span style="color:var(--cobalt)">■</span> mAP50-95</div>
+        </div>
+        <div class="log">Epoch 14/50  loss 0.812  box 0.31
+val  mAP50 0.734  mAP50-95 0.412</div>
+        <div class="foot">
+          <div class="btns"><span class="btn sec">Download best weights</span></div>
+          <span class="btn dan">Cancel run</span>
+        </div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Run</h3>
+      <p class="why">Live training. On open: <code>GET /runs/{id}</code> and <code>GET /runs/{id}/events</code> to draw the history, then open <span class="verb sse">SSE</span><code>/runs/{id}/metrics/stream</code> and add each <code>epoch</code> event to the chart.</p>
+      <h4>Tabs</h4>
+      <div class="tbl"><table>
+        <tr><th>Tab</th><th>Source</th></tr>
+        <tr><td>Curves</td><td>Losses and mAP per epoch from events. Under the chart, the convergence verdict from <code>/runs/{id}/convergence</code> once the run is finished.</td></tr>
+        <tr><td>Logs</td><td><code>/logs?tail=200</code>, then <span class="verb sse">SSE</span><code>/logs/stream</code>. Auto-scroll, which stops while the person scrolls up.</td></tr>
+        <tr><td>Classes</td><td><code>per_class</code> from the run: AP per class, worst first.</td></tr>
+        <tr><td>Plots</td><td>Images listed in <code>artifacts</code>, each loaded from <code>/runs/{id}/artifact?path=</code> with the token header.</td></tr>
+      </table></div>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Download best weights</td><td><span class="verb get">GET</span><code>/runs/{id}/weights</code> through Android DownloadManager to Downloads, saved as <code>{name}-best.pt</code>. Disabled until a best checkpoint exists.</td></tr>
+        <tr><td>Cancel run</td><td>Only while queued, submitted or running. Confirmation: "Cancel this run? Training stops and the epochs done so far are kept." Then <span class="verb post">POST</span><code>/runs/{id}/cancel</code>. A 409 means it already finished: refresh.</td></tr>
+      </table></div>
+      <h4>When it fails</h4>
+      <p>Show <code>diagnosis.message</code> as the heading and <code>diagnosis.hint</code> below it, for example "Out of GPU memory" and "Lower the batch size or image size". Fall back to <code>error</code>.</p>
+    </div>
+  </div>
+
+  <!-- ASK -->
+  <div class="screen" id="s-ask">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">‹</span><span class="t">Ask about drones</span></div>
+      <div class="body">
+        <div class="bubble me">Why is yolo11n worse than rtdetr-l on small drones?</div>
+        <div class="bubble ai">rtdetr-l reaches 0.712 mAP50-95 against 0.594 for yolo11n. Most of the gap is on boxes under 32 px, where yolo11n's recall drops to 0.48.<div class="src">From: leaderboard, per-class metrics for runs 41 and 43</div></div>
+        <div class="bubble me">Would a bigger image size help?</div>
+        <div class="foot">
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="pill p-wait">Which run is overfitting?</span><span class="pill p-wait">Compare top two</span></div>
+          <div style="display:flex;gap:8px"><div class="in ph" style="flex:1">Ask about this study</div><span class="btn pri" style="padding:9px 14px">Send</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Ask</h3>
+      <p class="why">Questions about one study. The server answers from the study's real numbers and says which tools it used.</p>
+      <h4>Fields and buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Control</th><th>Does</th></tr>
+        <tr><td>Message box</td><td>1 to 4000 characters. Send stays disabled when it's empty.</td></tr>
+        <tr><td>Send</td><td><span class="verb post">POST</span><code>/studies/{id}/chat</code> with <code>question</code> and the last 20 turns as <code>history</code>. Show a typing indicator, with a 60 s timeout.</td></tr>
+        <tr><td>Suggestion chips</td><td>Fill the message box. They don't send on tap.</td></tr>
+        <tr><td>"From:" line</td><td>Built from <code>tool_calls[].name</code> so people can see where numbers came from.</td></tr>
+      </table></div>
+      <p>Keep the conversation on the device per study. Clearing it is a menu item: "Clear this conversation".</p>
+    </div>
+  </div>
+
+  <!-- REQUEST MODEL -->
+  <div class="screen" id="s-model">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">✕</span><span class="t">Request a model</span></div>
+      <div class="body">
+        <p style="margin:0;color:var(--ink-2)">The coding agent writes a builder for a torchvision detection model that isn't in the list, then tests it on 16 images. You review it before anyone can train with it.</p>
+        <div><div class="lab">Model id</div><div class="in">ssdlite320_mobilenet_v3_large</div><div class="hint">Lowercase letters, digits and _ · 3 to 64 characters</div></div>
+        <div><div class="lab">What should it be?</div><div class="in area">SSDlite 320 with a MobileNetV3-Large backbone, COCO pretrained. Small and fast for edge devices.</div><div class="hint">83 / 2000</div></div>
+        <div class="foot"><span class="btn pri">Start writing the model</span><span class="small" style="text-align:center;font-size:11px;color:var(--ink-2)">Usually 2 to 10 minutes. We'll notify you.</span></div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Request a model</h3>
+      <p class="why">Starts the coding agent. The server answers 202 at once and keeps working on its own.</p>
+      <h4>Fields</h4>
+      <div class="tbl"><table>
+        <tr><th>Field</th><th>Sends</th><th>Rule</th></tr>
+        <tr><td>Model id</td><td><code>model</code></td><td>Check on the phone too: <code>^[a-z][a-z0-9_]{2,63}$</code>. Error: "Use lowercase letters, digits and underscores, starting with a letter."</td></tr>
+        <tr><td>Description</td><td><code>description</code></td><td>Required, 1 to 2000 characters. Show a character count.</td></tr>
+      </table></div>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Start writing the model</td><td><span class="verb post">POST</span><code>/studies/{id}/adapters</code>, then opens Review a model for the returned id and starts polling.</td></tr>
+      </table></div>
+      <h4>When it fails</h4>
+      <p>400 messages to show as they are: "is already in the catalog", "already has an approved adapter", "adapter #3 for ... is already generating", "the study's dataset must be ready". 503: "The coding agent needs an LLM key on the server."</p>
+    </div>
+  </div>
+
+  <!-- REVIEW MODEL -->
+  <div class="screen" id="s-review">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">‹</span><span class="t">ssdlite320_mobilenet_v3…</span></div>
+      <div class="body">
+        <span class="pill p-box" style="align-self:flex-start">needs your review</span>
+        <div class="card" style="background:var(--screen-2)"><div class="sub" style="color:var(--ink)">SSDlite320 from torchvision with the COCO checkpoint; new classification head for this dataset; first backbone blocks frozen.</div></div>
+        <div class="steps">
+          <div class="step"><span class="dot" style="background:var(--bad)"></span><span>Attempt 1: checkpoint link returned 403</span></div>
+          <div class="step"><span class="dot" style="background:var(--bad)"></span><span>Attempt 2: wrong builder name</span></div>
+          <div class="step"><span class="dot" style="background:var(--bad)"></span><span>Attempts 3–4: head shape errors</span></div>
+          <div class="step"><span class="dot" style="background:var(--ok)"></span><span>Attempt 5: smoke test passed, losses finite</span></div>
+        </div>
+        <div class="card"><div class="top"><span class="nm">View code</span><span style="color:var(--ink-2)">▸</span></div><div class="sub">112 lines · sha256 3f9c…a1e0</div></div>
+        <div class="foot"><span class="btn pri">Approve for training</span><span class="btn dan">Reject</span></div>
+      </div>
+      <div class="scrim" hidden></div>
+    </div></div>
+    <div class="spec">
+      <h3>Review a model</h3>
+      <p class="why">Where a person decides whether generated code may run on the GPU. <span class="verb get">GET</span><code>/adapters/{id}</code> every 10 s while it's generating or in its smoke test.</p>
+      <h4>Shows</h4>
+      <div class="tbl"><table>
+        <tr><th>Part</th><th>Source</th></tr>
+        <tr><td>Summary</td><td><code>summary</code>: the agent's one-line description of what it built.</td></tr>
+        <tr><td>Attempts</td><td><code>attempts[]</code>. Each row has its outcome and the first line of its feedback. Tap for the full feedback, and for the smoke run (opens Run).</td></tr>
+        <tr><td>Checkpoint</td><td><code>weights_url</code>, or "Trains from scratch" when it's null.</td></tr>
+        <tr><td>View code</td><td><code>code</code> in a monospace viewer with line numbers and horizontal scroll, plus <code>code_sha256</code>.</td></tr>
+      </table></div>
+      <h4>Buttons (admins only)</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Approve for training</td><td>Confirmation sheet: "Approve ssdlite320_mobilenet_v3_large? Anyone in this lab can then train it, and its code will run on the GPU server." Buttons <b>Approve</b> and <b>Keep reviewing</b>. Then <span class="verb post">POST</span><code>/adapters/{id}/approve</code>. Toast: "Approved. You can now add it as an experiment."</td></tr>
+        <tr><td>Reject</td><td>Confirmation, then <span class="verb post">POST</span><code>/adapters/{id}/reject</code>. Toast: "Rejected."</td></tr>
+        <tr><td>Try again</td><td>Shown when the status is failed or rejected. Opens Request a model with the same id and description.</td></tr>
+      </table></div>
+      <h4>When it fails</h4>
+      <p>409 "changed on disk": "This code was edited after its test, so it can't be approved. Request the model again." For a failed adapter, show <code>error</code> ("gave up after 5 attempts") above the attempts.</p>
+    </div>
+  </div>
+
+  <!-- SERVER -->
+  <div class="screen" id="s-server">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">‹</span><span class="t">Server</span></div>
+      <div class="body">
+        <div class="card"><div class="top"><span class="nm">automl.lab.example.edu</span><span class="pill p-ok">connected</span></div><div class="sub">Profile dgx · backend k8s · GPU 1 of 1 free</div></div>
+        <div class="card"><div class="top"><span class="nm">Assistant</span><span class="pill p-ok">ready</span></div><div class="sub">groq/openai/gpt-oss-120b</div></div>
+        <div class="card"><div class="top"><span class="nm">Notifications</span><span class="sw"><i aria-hidden="true"></i></span></div><div class="sub">When a run finishes or a model needs review</div></div>
+        <div class="card"><div class="top"><span class="nm">Signed in as lab-admin</span><span class="pill p-cob">admin</span></div></div>
+        <div class="foot"><span class="btn sec">Install trainer dependencies</span><span class="btn dan">Sign out</span></div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Server</h3>
+      <p class="why">Connection health and account. <code>GET /healthz</code> and <code>GET /assistant/status</code> on open.</p>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Notifications switch</td><td>Asks for the Android notification permission, then registers the device. <span class="pill p-box">needs POST /devices</span> Until then, WorkManager checks every 15 min.</td></tr>
+        <tr><td>Install trainer dependencies</td><td>Admins only. <span class="verb post">POST</span><code>/admin/setup</code>. Runs as a foreground job: "Installing in the GPU pod. This can take up to 30 minutes."</td></tr>
+        <tr><td>Sign out</td><td><span class="verb post">POST</span><code>/auth/logout</code>, deletes the stored token and goes to Connect.</td></tr>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section id="build">
+  <h2>Build order</h2>
+  <p>Each step gives something you can use on a real phone before the next one starts.</p>
+  <ol class="order">
+    <li><div><b>Read-only client over the SSH tunnel</b><span>Connect (address only), Studies, Study, Run with polling. Point the emulator at <code>http://10.0.2.2:8000</code> while the tunnel runs on your laptop. No server changes needed.</span></div></li>
+    <li><div><b>Live runs</b><span>SSE metrics and logs, the Curves chart, the Logs tab.</span></div></li>
+    <li><div><b>Forms</b><span>New study, Add experiments, cancel buttons with confirmation sheets, 400 and 422 error mapping.</span></div></li>
+    <li><div><b>Server login and HTTPS</b><span>Token auth and roles on the API, a TLS reverse proxy. Then the real Connect screen.</span></div></li>
+    <li><div><b>Assistant screens</b><span>Plan with assistant and Ask.</span></div></li>
+    <li><div><b>Coding agent screens</b><span>Request a model, Review a model, the Models tab. Approve only after roles exist.</span></div></li>
+    <li><div><b>Notifications</b><span>Server sends FCM on run finished, run failed and model needs review. Tapping one opens that screen.</span></div></li>
+  </ol>
+</section>
+
+<section id="gaps">
+  <h2>Server work first</h2>
+  <p>Changes to the AutoMl API for the app. Sign-in, roles and the adapters list are built. The rest is still to do.</p>
+  <div class="tbl"><table>
+    <tr><th>Change</th><th>Why the app needs it</th><th>Blocks</th></tr>
+    <tr><td><span class="pill p-ok">done</span> <code>POST /auth/token</code>, a bearer-token check on every route, roles <code>member</code> and <code>admin</code></td><td>Accounts are made with <code>automl user add</code>. Turn it on with <code>automl start dgx --auth</code>.</td><td>none</td></tr>
+    <tr><td>HTTPS reverse proxy in front of the API (Caddy or nginx, or a k8s ingress)</td><td>The API listens on 127.0.0.1 only. Phones need a public HTTPS address.</td><td>Step 4 onward</td></tr>
+    <tr><td><span class="pill p-ok">done</span> <code>GET /studies/{id}/adapters</code></td><td>Lists a study's generated models for the Models tab.</td><td>none</td></tr>
+    <tr><td><code>POST /devices</code> and FCM sends on status changes</td><td>Training and model review take minutes to hours. People shouldn't have to keep the app open.</td><td>Step 7</td></tr>
+    <tr><td>Add <code>queue_position</code> and <code>updated_at</code> to <code>GET /studies/{id}</code> runs</td><td>Lets the app show "queued #2" and refresh only what changed.</td><td>Nice to have</td></tr>
+    <tr><td>A <code>/api/v1</code> prefix</td><td>Lets the server change later without breaking app versions already installed.</td><td>Before the first release</td></tr>
+  </table></div>
+</section>
+</main>
+</div>

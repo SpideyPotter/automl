@@ -84,6 +84,14 @@ def prepare_run_dir(run: Run, dataset: Dataset, profile) -> Path:
         "class_names": dataset.class_names,
         "train_args": run.config.get("train_args", {}),
     }
+    if run.config.get("adapter"):
+        adapter = dict(run.config["adapter"])
+        adapter["file"] = as_seen(Path(settings.root) / adapter["path"])
+        cfg["adapter"] = adapter
+    if run.config.get("smoke"):
+        cfg["smoke"] = run.config["smoke"]
+    if run.config.get("probe"):
+        cfg["probe"] = run.config["probe"]
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     return run_dir
 
@@ -106,6 +114,12 @@ def ingest_summary(run: Run) -> None:
     run.gflops = data.get("gflops")
     run.best_epoch = data.get("best_epoch")
     run.train_seconds = data.get("train_seconds")
+
+
+def smoke_first(runs: list[Run]) -> list[Run]:
+    """Coding-agent smoke tests are minutes long and block a person waiting to
+    review code, so they jump the queue (stable: FIFO otherwise)."""
+    return sorted(runs, key=lambda r: not (r.config.get("smoke") or r.config.get("probe")))
 
 
 class Scheduler:
@@ -286,6 +300,7 @@ class Scheduler:
                 .where(Run.state == RunState.queued)
                 .order_by(Run.study_id, Run.position, Run.id)
             ).all()
+            queued = smoke_first(queued)
             slots = capacity.free_slots
             for run in queued:
                 if slots <= 0:
@@ -350,7 +365,7 @@ class Scheduler:
                 .where(Run.state == RunState.queued)
                 .order_by(Run.study_id, Run.position, Run.id)
             ).all()
-        return {r.id: i for i, r in enumerate(queued)}
+        return {r.id: i for i, r in enumerate(smoke_first(queued))}
 
     # ---- operator actions ------------------------------------------------
     def cancel_run(self, run_id: int) -> bool:

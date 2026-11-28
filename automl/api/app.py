@@ -4,33 +4,40 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from prometheus_client import CONTENT_TYPE_LATEST
 from sqlmodel import select
 from sse_starlette.sse import EventSourceResponse
 
+from automl.agents import coder
+from automl.agents import experiments as experiment_agent
 from automl.analysis import assistant
 from automl.analysis import report as analysis_report
 from automl.analysis import tools as analysis_tools
-from automl.api import service, streams
+from automl.api import auth, service, streams
 from automl.api.monitoring import render_metrics
+from automl.core import users
 from automl.core.config import get_settings
-from automl.core.db import Dataset, DatasetStatus, Run, Study, init_db, session
+from automl.core.db import CodedAdapter, Dataset, DatasetStatus, Run, Study, init_db, session
 from automl.core.schemas import (
+    AdapterRequest,
     ChatRequest,
     DatasetCreate,
     DatasetRepair,
     ExperimentCreate,
     ModelConfig,
+    SignIn,
     StudyCreate,
 )
 from automl.scheduler import Scheduler
+from automl.training import generated
 from automl.training.catalog import RTDETR_MODELS, TORCHVISION_MODELS, YOLO_MODELS
 
 logging.basicConfig(
@@ -48,6 +55,9 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     scheduler = Scheduler()
     scheduler.start()
+    coder.recover()
+    if get_settings().auth and not users.has_admin():
+        log.warning("sign-in is on but there is no admin yet: automl user add NAME --role admin")
     log.info(
         "AutoMl up | profile=%s backend=%s concurrency=%d",
         settings.profile_name,
@@ -58,7 +68,10 @@ async def lifespan(app: FastAPI):
     scheduler.stop()
 
 
-app = FastAPI(title="AutoMl", version="0.1.0", lifespan=lifespan)
+app = FastAPI(
+    title="AutoMl", version="0.1.0", lifespan=lifespan, dependencies=[Depends(auth.authenticate)]
+)
+app.add_exception_handler(auth.SignInRequired, auth.sign_in_required_handler)
 templates = Jinja2Templates(directory=str(get_settings().root / "automl" / "web" / "templates"))
 
 
@@ -80,6 +93,7 @@ def healthz():
     cap = s.last_capacity
     return {
         "ok": True,
+        "pid": os.getpid(),
         "profile": get_settings().profile_name,
         "backend": s.backend.name,
         "concurrency": s.profile.concurrency,
@@ -94,7 +108,7 @@ def healthz():
     }
 
 
-@app.post("/admin/setup")
+@app.post("/admin/setup", dependencies=[Depends(auth.require_admin)])
 def admin_setup(force: bool = False):
     """Run the one-time in-pod dependency install. Safe to call repeatedly."""
     s = _sched()
@@ -105,6 +119,76 @@ def admin_setup(force: bool = False):
         return {"ok": True, "output": backend.ensure_setup(force=force)}
     except Exception as exc:
         raise HTTPException(500, f"setup failed: {exc}") from exc
+
+
+# ---- sign-in ----------------------------------------------------------------
+@app.post("/auth/token")
+def create_token(payload: SignIn):
+    """Exchange a username and password for a bearer token (shown once)."""
+    if not auth.enabled():
+        raise HTTPException(404, "sign-in is turned off on this server (AUTOML_AUTH)")
+    try:
+        token, row, user = users.sign_in(payload.username, payload.password, payload.label)
+    except users.UserError as exc:
+        raise HTTPException(401, str(exc)) from exc
+    return {"token": token, "token_type": "bearer", "username": user.username,
+            "role": user.role, "expires_at": row.expires_at}
+
+
+@app.get("/auth/me")
+def who_am_i(request: Request):
+    me = auth.current(request)
+    if me is None:
+        return {"auth": auth.enabled(), "username": None, "role": "admin"}
+    return {"auth": True, "username": me.username, "role": me.role}
+
+
+@app.post("/auth/logout")
+def sign_out(request: Request):
+    """Revoke the token this request used."""
+    me = auth.current(request)
+    if me is not None:
+        users.revoke(me.token_id)
+    response = JSONResponse({"signed_out": me is not None})
+    response.delete_cookie(auth.COOKIE)
+    return response
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "/", error: str | None = None):
+    if not auth.enabled():
+        return RedirectResponse(auth.safe_next(next), status_code=303)
+    return templates.TemplateResponse(
+        request, "login.html", {"next": auth.safe_next(next), "error": error, "nav": None}
+    )
+
+
+@app.post("/ui/login")
+def ui_login(request: Request, username: str = Form(...), password: str = Form(...), next: str = Form("/")):
+    target = auth.safe_next(next)
+    if not auth.enabled():
+        return RedirectResponse(target, status_code=303)
+    try:
+        token, _row, _user = users.sign_in(username, password, "web")
+    except users.UserError as exc:
+        return RedirectResponse(f"/login?next={quote(target)}&error={quote(str(exc))}", status_code=303)
+    response = RedirectResponse(target, status_code=303)
+    response.set_cookie(
+        auth.COOKIE, token, httponly=True, samesite="strict",
+        secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https",
+        max_age=get_settings().token_days * 86400,
+    )
+    return response
+
+
+@app.post("/ui/logout")
+def ui_logout(request: Request):
+    me = auth.current(request)
+    if me is not None:
+        users.revoke(me.token_id)
+    response = RedirectResponse("/login", status_code=303)
+    response.delete_cookie(auth.COOKIE)
+    return response
 
 
 # ---- HTML pages -----------------------------------------------------------
@@ -215,6 +299,8 @@ def list_studies():
     with session() as s:
         out = []
         for st in s.exec(select(Study).order_by(Study.id.desc())).all():
+            if st.name == service.SANDBOX_STUDY:
+                continue
             runs = s.exec(select(Run).where(Run.study_id == st.id)).all()
             out.append(
                 {
@@ -264,6 +350,24 @@ def add_experiments(study_id: int, payload: ExperimentCreate):
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return {"created": [{"id": r.id, "name": r.name, "model": r.model} for r in runs]}
+
+
+@app.post("/studies/{study_id}/experiment-plan")
+def prepare_experiments(
+    study_id: int, payload: experiment_agent.PlanRequest
+) -> experiment_agent.ExperimentPlan:
+    """Prepare a plan for review before submitting it to the experiment queue."""
+    with session() as s:
+        study = s.get(Study, study_id)
+        if study is None:
+            raise HTTPException(404, "no such study")
+        dataset = s.get(Dataset, study.dataset_id)
+        if dataset is None or dataset.status != DatasetStatus.ready:
+            raise HTTPException(409, "the study's dataset must be ready before planning experiments")
+    try:
+        return experiment_agent.prepare(dataset, payload.goal)
+    except assistant.AssistantUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
 
 
 @app.get("/studies/{study_id}/leaderboard")
@@ -549,6 +653,8 @@ def training_models():
              "families": ["yolo", "rtdetr"], "custom_architectures": True},
             {"name": "torchvision", "task": "object_detection",
              "models": list(TORCHVISION_MODELS), "custom_architectures": False},
+            {"name": "generated", "task": "object_detection",
+             "models": sorted(generated.approved()), "custom_architectures": True},
         ],
     }
 
@@ -640,6 +746,114 @@ def report_view(request: Request, study_id: int):
     )
 
 
+def _model_groups() -> dict[str, list[str]]:
+    groups = {"YOLO": list(YOLO_MODELS), "RT-DETR": list(RTDETR_MODELS),
+              "Torchvision": list(TORCHVISION_MODELS)}
+    approved = sorted(generated.approved())
+    if approved:
+        groups["Generated (approved)"] = approved
+    return groups
+
+
+def _adapter_json(adapter: CodedAdapter, with_code: bool = True) -> dict:
+    return {
+        "id": adapter.id,
+        "model": adapter.model,
+        "description": adapter.description,
+        "study_id": adapter.study_id,
+        "status": adapter.status.value,
+        "summary": adapter.summary,
+        "weights_url": adapter.weights_url,
+        "code_sha256": adapter.code_sha256,
+        "error": adapter.error,
+        "created_at": adapter.created_at,
+        "decided_at": adapter.decided_at,
+        "attempts": [
+            {k: v for k, v in attempt.items() if k != "reply"} for attempt in adapter.attempts
+        ],
+        **({"code": coder.code_of(adapter)} if with_code else {}),
+    }
+
+
+def _get_adapter(adapter_id: int) -> CodedAdapter:
+    with session() as s:
+        adapter = s.get(CodedAdapter, adapter_id)
+    if adapter is None:
+        raise HTTPException(404, "no such adapter")
+    return adapter
+
+
+@app.post("/studies/{study_id}/adapters", status_code=202)
+def request_adapter(study_id: int, payload: AdapterRequest):
+    """Ask the coding agent for a model that is not in the catalog."""
+    try:
+        adapter = coder.request(study_id, payload.model, payload.description)
+    except coder.CoderError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except assistant.AssistantUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return _adapter_json(adapter, with_code=False)
+
+
+@app.get("/studies/{study_id}/adapters")
+def list_study_adapters(study_id: int):
+    """The generated models requested in one study, newest first, without code."""
+    with session() as s:
+        if s.get(Study, study_id) is None:
+            raise HTTPException(404, "no such study")
+        rows = s.exec(
+            select(CodedAdapter).where(CodedAdapter.study_id == study_id).order_by(CodedAdapter.id.desc())
+        ).all()
+    return [_adapter_json(a, with_code=False) for a in rows]
+
+
+@app.get("/adapters/{adapter_id}")
+def get_adapter(adapter_id: int):
+    return _adapter_json(_get_adapter(adapter_id))
+
+
+@app.post("/adapters/{adapter_id}/approve", dependencies=[Depends(auth.require_admin)])
+def approve_adapter(adapter_id: int):
+    """Register a smoke-tested adapter so experiments can use its model."""
+    _get_adapter(adapter_id)
+    try:
+        return _adapter_json(coder.approve(adapter_id), with_code=False)
+    except coder.CoderError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/adapters/{adapter_id}/reject", dependencies=[Depends(auth.require_admin)])
+def reject_adapter(adapter_id: int):
+    _get_adapter(adapter_id)
+    try:
+        return _adapter_json(coder.reject(adapter_id), with_code=False)
+    except coder.CoderError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/ui/studies/{study_id}/adapters")
+def ui_request_adapter(study_id: int, model: str = Form(...), description: str = Form(...)):
+    try:
+        coder.request(study_id, model, description)
+    except (coder.CoderError, assistant.AssistantUnavailable) as exc:
+        return RedirectResponse(f"/studies/{study_id}/view?error={quote(str(exc))}", status_code=303)
+    return RedirectResponse(f"/studies/{study_id}/view#adapters", status_code=303)
+
+
+@app.post("/ui/adapters/{adapter_id}/{decision}", dependencies=[Depends(auth.require_admin)])
+def ui_decide_adapter(adapter_id: int, decision: str):
+    adapter = _get_adapter(adapter_id)
+    if decision not in ("approve", "reject"):
+        raise HTTPException(404, "unknown decision")
+    try:
+        (coder.approve if decision == "approve" else coder.reject)(adapter_id)
+    except coder.CoderError as exc:
+        return RedirectResponse(
+            f"/studies/{adapter.study_id}/view?error={quote(str(exc))}", status_code=303
+        )
+    return RedirectResponse(f"/studies/{adapter.study_id}/view#adapters", status_code=303)
+
+
 @app.get("/studies/{study_id}/view", response_class=HTMLResponse)
 def study_view(request: Request, study_id: int, error: str | None = None):
     try:
@@ -650,8 +864,8 @@ def study_view(request: Request, study_id: int, error: str | None = None):
         request,
         "study.html",
         {**detail, "health": healthz(), "error": error, "nav": "studies",
-         "model_groups": {"YOLO": YOLO_MODELS, "RT-DETR": RTDETR_MODELS,
-                          "Torchvision": list(TORCHVISION_MODELS)}},
+         "model_groups": _model_groups(),
+         "adapters": [_adapter_json(a) for a in coder.for_study(study_id)]},
     )
 
 

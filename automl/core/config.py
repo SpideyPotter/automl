@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # Tool calling is required, which rules out several Groq models.
     llm_model: str = "groq/openai/gpt-oss-120b"
     llm_api_key: str | None = None
+    # Sign-in. Off keeps the SSH-tunnel setup working as before; turn it on
+    # before the API is reachable from anywhere else (a phone, a proxy).
+    auth: bool = False
+    token_days: int = 90
 
     @property
     def data_dir(self) -> Path:

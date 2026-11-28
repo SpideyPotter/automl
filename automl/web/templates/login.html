@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Sign in · AutoMl{% endblock %}
+{% block body %}
+<div style="max-width:400px;margin:48px auto 0">
+  <h1 class="page-title">Sign in to AutoMl</h1>
+  <p class="page-description" style="margin-bottom:28px">
+    Use the account your AutoMl admin made for you with <code>automl user add</code>.
+  </p>
+  {% if error %}<div class="err" role="alert" style="margin-bottom:12px">{{ error }}</div>{% endif %}
+  <form method="post" action="/ui/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>Username
+      <input id="username" name="username" required autofocus autocomplete="username" autocapitalize="none">
+    </label>
+    <label>Password
+      <input id="password" name="password" type="password" required autocomplete="current-password">
+    </label>
+    <div class="actions"><button type="submit">Sign in</button></div>
+  </form>
+</div>
+{% endblock %}

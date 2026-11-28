@@ -1,0 +1,11 @@
+{
+  "slides": 20,
+  "size": "16:9",
+  "notes": true,
+  "references": [
+    "https://research.google/pubs/hidden-technical-debt-in-machine-learning-systems/",
+    "https://docs.cloud.google.com/architecture/mlops-continuous-delivery-and-automation-pipelines-in-machine-learning",
+    "https://docs.ultralytics.com/models/rtdetr/",
+    "https://huggingface.co/docs/transformers/main/tasks/audio_classification"
+  ]
+}
