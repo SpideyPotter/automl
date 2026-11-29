@@ -355,6 +355,14 @@ class TestTopicScope:
         assert assistant.ask(1, "Which model won?").text == assistant.SCOPE_REFUSAL
         assert len(seen) == 1
 
+    def test_gate_leaves_room_for_reasoning_tokens(self, db, monkeypatch):
+        # gpt-oss spends hidden reasoning tokens first; 8 left the reply empty
+        # and refused every question.
+        seen = []
+        self.provider(monkeypatch, ["DENY"], seen)
+        assistant.ask(1, "Which classes are weakest?")
+        assert seen[0]["max_tokens"] >= 256
+
     def test_unrelated_generated_answer_is_withheld(self, db, monkeypatch):
         study = seed()
         seen = []

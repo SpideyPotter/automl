@@ -37,6 +37,11 @@ MAX_STEPS = 4
 RATE_LIMIT_RETRIES = 3
 MAX_TOOL_CALLS = 15
 MAX_TOOL_RESULT_CHARS = 24000
+# Output budget for one ALLOW/DENY topic check. gpt-oss reasons before it
+# answers and those hidden tokens count against max_tokens; with a budget of 8
+# the reply came back empty (finish_reason "length") and every question was
+# refused. A check uses ~150 tokens in practice.
+GATE_MAX_TOKENS = 512
 SCOPE_REFUSAL = (
     "I can only help with model training and analysis: datasets, training settings, "
     "run results, performance comparisons, convergence, and related troubleshooting. "
@@ -403,9 +408,13 @@ def _in_scope(litellm, model: str, key: str | None, question: str,
     decision = _complete(litellm, model, [
         {"role": "system", "content": SCOPE_POLICY},
         {"role": "user", "content": json.dumps(payload)},
-    ], key, with_tools=False, max_tokens=8)
+    ], key, with_tools=False, max_tokens=GATE_MAX_TOKENS)
     # Unexpected output (including an explanation or a tool call) fails closed.
-    message = decision.choices[0].message
+    choice = decision.choices[0]
+    message = choice.message
+    if not (message.content or "").strip():
+        log.warning("topic check returned no answer (finish_reason=%s); refusing",
+                    getattr(choice, "finish_reason", None))
     return (not getattr(message, "tool_calls", None)
             and (message.content or "").strip() == "ALLOW")
 
