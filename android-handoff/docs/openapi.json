@@ -1710,6 +1710,51 @@
         ],
         "title": "Body_ui_request_adapter_ui_studies__study_id__adapters_post"
       },
+      "Box": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "w": {
+            "type": "number",
+            "title": "W"
+          },
+          "h": {
+            "type": "number",
+            "title": "H"
+          },
+          "cls": {
+            "type": "integer",
+            "title": "Cls",
+            "default": 0
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Box",
+        "description": "One bounding box on a preview image, as fractions of its width and height."
+      },
       "Candidate": {
         "properties": {
           "source": {
@@ -1727,6 +1772,17 @@
           "title": {
             "type": "string",
             "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
           },
           "url": {
             "type": "string",
@@ -1808,6 +1864,16 @@
               }
             ],
             "title": "Thumbnail"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Preview"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "score": {
             "type": "number",
@@ -2190,6 +2256,49 @@
         ],
         "title": "PlanRequest"
       },
+      "Preview": {
+        "properties": {
+          "image": {
+            "type": "string",
+            "title": "Image"
+          },
+          "overlay": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overlay"
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/Box"
+            },
+            "type": "array",
+            "title": "Boxes"
+          },
+          "aspect": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image"
+        ],
+        "title": "Preview",
+        "description": "A sample image from the dataset.\n\nRoboflow sends a thumbnail and a transparent PNG of the same size with its\nboxes drawn (overlay). Hugging Face's dataset viewer sends an image and its\nraw boxes, which the page draws itself (boxes)."
+      },
       "SearchRequest": {
         "properties": {
           "goal": {
@@ -2250,6 +2359,12 @@
             },
             "type": "array",
             "title": "Candidates"
+          },
+          "searched": {
+            "type": "integer",
+            "title": "Searched",
+            "description": "Datasets found before ranking",
+            "default": 0
           },
           "notes": {
             "items": {

@@ -329,19 +329,59 @@ def test_study_page_shows_the_goal_and_plan(db, quiet, fake_scheduler, monkeypat
     assert client.get(f"/studies/{study.id}").json()["goal"]["status"] == "ready"
 
 
-def test_find_page_lists_candidates(db, monkeypatch, fake_scheduler):
+def test_agent_page_shows_image_cards(db, monkeypatch, fake_scheduler):
+    rf_preview = search.Preview(image="https://source.roboflow.com/a/thumb.jpg",
+                                overlay="https://source.roboflow.com/a/annotation-pothole.png")
+    hf_preview = search.Preview(image="https://datasets-server.huggingface.co/assets/x/0.jpg", aspect=1.5,
+                                boxes=[search.Box(x=0.1, y=0.2, w=0.3, h=0.4, cls=7, label="car <i>")])
     cand = search.Candidate(source="roboflow", id="rf:ws/p", title="Potholes <b>", url="https://u/dataset/2",
                             page_url="https://u", classes=["pothole"], images=900, license="CC BY 4.0",
-                            format="yolo", why="pothole only")
-    blocked = cand.model_copy(update={"id": "hf:x/y", "supported": False, "format": "gated"})
+                            format="yolo", why="pothole only", preview=rf_preview)
+    hf = cand.model_copy(update={"id": "hf:a/b", "source": "huggingface", "title": "a/b", "preview": hf_preview})
+    blocked = cand.model_copy(update={"id": "hf:x/y", "supported": False, "format": "gated", "preview": None})
     monkeypatch.setattr(search, "search", lambda req: search.SearchResult(
         goal=req.goal, queries=["pothole"], wanted_classes=["pothole"], ranked_by="llm",
-        candidates=[cand, blocked]))
+        candidates=[cand, hf, blocked], searched=12))
     client = TestClient(app)
-    empty = client.get("/find")
-    assert empty.status_code == 200 and "What do you want to detect?" in empty.text
-    page = client.get("/find", params={"goal": "potholes"}).text
-    assert "Potholes &lt;b&gt;" in page  # third-party titles are escaped
-    assert page.count("Use this dataset") == 1  # not for the unreadable one
+    empty = client.get("/agent")
+    assert empty.status_code == 200 and "Find a dataset for" in empty.text and "Try" in empty.text
+    page = client.get("/agent", params={"goal": "potholes"}).text
+    assert "Potholes &lt;b&gt;" in page and "car &lt;i&gt;" in page  # third-party text is escaped
+    assert page.count("Use this dataset") == 2  # not for the unreadable one
+    assert 'src="https://source.roboflow.com/a/annotation-pothole.png"' in page
+    assert '<rect class="k2" x="0.1" y="0.2" width="0.3" height="0.4"/>' in page  # cls 7 -> colour 2
+    assert "Found 12 datasets" in page and "No sample image" in page
     assert 'name="url" value="https://u/dataset/2"' in page
-    assert "What do you want to detect?" in client.get("/").text
+    old = client.get("/find", params={"goal": "potholes"}, follow_redirects=False)
+    assert old.status_code == 308 and old.headers["location"] == "/agent?goal=potholes"
+    assert 'href="/agent"' in client.get("/").text
+
+
+def test_preview_images_only_from_known_hosts():
+    assert search._image_url("https://source.roboflow.com/x.jpg")
+    assert search._image_url("http://source.roboflow.com/x.jpg") is None
+    assert search._image_url("https://evil.example/x.jpg") is None
+    assert search._image_url("javascript:alert(1)") is None
+    assert search._rf_preview({"thumbnail": "https://evil.example/t.jpg"}) is None
+
+
+def test_hf_preview_reads_boxes_from_the_viewer():
+    def handler(request):
+        if request.url.path == "/splits":
+            return httpx.Response(200, json={"splits": [{"config": "default", "split": "train"}]})
+        return httpx.Response(200, json={
+            "features": [{"name": "objects", "type": {"category": {"_type": "ClassLabel", "names": ["cat", "dog"]}}}],
+            "rows": [{"row": {"image": {"src": "https://datasets-server.huggingface.co/a.jpg",
+                                         "width": 200, "height": 100},
+                              "objects": {"bbox": [[20, 10, 40, 30]], "category": [1]}}}]})
+    p = search.hf_preview("a/b", httpx.Client(transport=httpx.MockTransport(handler)))
+    assert p.aspect == 2.0 and len(p.boxes) == 1
+    b = p.boxes[0]
+    assert (b.x, b.y, b.w, b.h, b.label) == (0.1, 0.1, 0.2, 0.3, "dog")
+
+
+def test_recent_goals_on_the_agent_page(db, quiet, fake_scheduler):
+    goal_agent.create(goal_agent.GoalStudyCreate(goal="find ripe tomatoes",
+                                                 candidate={"url": "https://x.example/t.zip"}))
+    page = TestClient(app).get("/agent").text
+    assert "Your goals" in page and "find ripe tomatoes" in page and "Downloading the dataset" in page

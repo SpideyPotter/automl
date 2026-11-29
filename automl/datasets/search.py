@@ -23,6 +23,7 @@ import math
 import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 import httpx
 from pydantic import BaseModel, Field, field_validator
@@ -38,6 +39,11 @@ PER_QUERY = 20
 MAX_QUERIES = 3
 MAX_RESULTS = 8
 HF_DETAIL = 10  # HF detail lookups (file list) for the best-scoring HF hits
+HF_ROWS = "https://datasets-server.huggingface.co"
+PREVIEW_TIMEOUT = 8.0
+# Preview images go straight into <img src>, so only these hosts are passed on.
+IMAGE_HOSTS = ("source.roboflow.com", "datasets-server.huggingface.co", "huggingface.co",
+               "cdn-lfs.huggingface.co")
 
 _STOP_TEXT = (
     "a an the and or of for to in on at by with from into my our your i we want need "
@@ -64,6 +70,31 @@ class SearchRequest(BaseModel):
         return value.strip() if isinstance(value, str) else value
 
 
+class Box(BaseModel):
+    """One bounding box on a preview image, as fractions of its width and height."""
+
+    x: float
+    y: float
+    w: float
+    h: float
+    cls: int = 0
+    label: str | None = None
+
+
+class Preview(BaseModel):
+    """A sample image from the dataset.
+
+    Roboflow sends a thumbnail and a transparent PNG of the same size with its
+    boxes drawn (overlay). Hugging Face's dataset viewer sends an image and its
+    raw boxes, which the page draws itself (boxes).
+    """
+
+    image: str
+    overlay: str | None = None
+    boxes: list[Box] = Field(default_factory=list)
+    aspect: float | None = None  # width / height
+
+
 class Candidate(BaseModel):
     source: Literal["huggingface", "roboflow"]
     id: str
@@ -79,6 +110,7 @@ class Candidate(BaseModel):
     supported: bool = True
     downloads: int | None = None
     thumbnail: str | None = None
+    preview: Preview | None = None
     score: float = 0.0
     why: str | None = None
 
@@ -89,6 +121,7 @@ class SearchResult(BaseModel):
     wanted_classes: list[str]
     ranked_by: Literal["llm", "heuristic"]
     candidates: list[Candidate]
+    searched: int = Field(default=0, description="Datasets found before ranking")
     notes: list[str] = Field(default_factory=list)
 
 
@@ -280,6 +313,7 @@ def search_roboflow(query: str, client: httpx.Client, key: str) -> list[Candidat
             images=item.get("images"), license=item.get("license"),
             format="yolo", supported=True,
             downloads=item.get("downloads"), thumbnail=item.get("thumbnail"),
+            preview=_rf_preview(item),
         ))
     return out
 
@@ -434,21 +468,116 @@ def search(request: SearchRequest, client: httpx.Client | None = None) -> Search
                 c.score = score(c, wanted, queries)
         ranked = sorted((c for c in ranked if c.source != "huggingface" or c in hf_top),
                         key=lambda c: c.score, reverse=True)
+
+        shortlist = ranked[:15]
+        picked = llm_rank(request.goal, shortlist)
+        if picked:
+            # Unsupported formats never lead, whatever the LLM said.
+            picked.sort(key=lambda c: not c.supported)
+            shown, ranked_by = picked, "llm"
+        else:
+            shown, ranked_by = ranked[:MAX_RESULTS], "heuristic"
+        add_previews(shown, client)
     finally:
         if own:
             client.close()
 
-    shortlist = ranked[:15]
-    picked = llm_rank(request.goal, shortlist)
-    if picked:
-        # Unsupported formats never lead, whatever the LLM said.
-        picked.sort(key=lambda c: not c.supported)
-        return SearchResult(goal=request.goal, queries=queries, wanted_classes=wanted,
-                            ranked_by="llm", candidates=picked, notes=notes)
-    if not ranked:
+    if not shown:
         notes.append("No object detection datasets matched. Try naming the objects differently.")
     return SearchResult(goal=request.goal, queries=queries, wanted_classes=wanted,
-                        ranked_by="heuristic", candidates=ranked[:MAX_RESULTS], notes=notes)
+                        ranked_by=ranked_by, candidates=shown, searched=len(found), notes=notes)
+
+
+# ---- previews ------------------------------------------------------------------
+def _image_url(url: Any) -> str | None:
+    if not isinstance(url, str):
+        return None
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or (parsed.hostname or "") not in IMAGE_HOSTS:
+        return None
+    return url
+
+
+def _rf_preview(item: dict[str, Any]) -> Preview | None:
+    image = _image_url(item.get("thumbnail"))
+    if image is None:
+        return None
+    return Preview(image=image, overlay=_image_url(item.get("annotationThumbnail")))
+
+
+def hf_preview(repo: str, client: httpx.Client) -> Preview | None:
+    """First training row from the HF dataset viewer, with its boxes if it has them."""
+    from automl.datasets.adapters.hf_parquet import (
+        BBOX_KEYS,
+        CATEGORY_KEYS,
+        _box_format,
+        _names_from_feature,
+        _pick,
+    )
+
+    splits = client.get(f"{HF_ROWS}/splits", params={"dataset": repo}, timeout=PREVIEW_TIMEOUT)
+    if splits.status_code != 200:
+        return None
+    entries = splits.json().get("splits") or []
+    if not entries:
+        return None
+    entry = next((s for s in entries if s.get("split") == "train"), entries[0])
+    rows = client.get(f"{HF_ROWS}/first-rows", timeout=PREVIEW_TIMEOUT, params={
+        "dataset": repo, "config": entry["config"], "split": entry["split"]})
+    if rows.status_code != 200:
+        return None
+    data = rows.json()
+    names = _names_from_feature(data.get("features")) or []
+    for wrapped in (data.get("rows") or [])[:5]:
+        row = wrapped.get("row") or {}
+        cell = next((v for v in row.values() if isinstance(v, dict) and "src" in v), None)
+        image = _image_url(cell.get("src")) if cell else None
+        if image is None:
+            continue
+        width = float(cell.get("width") or row.get("width") or 0)
+        height = float(cell.get("height") or row.get("height") or 0)
+        preview = Preview(image=image, aspect=width / height if width and height else None)
+        objects = row.get("objects") or row.get("annotations")
+        if not objects or not width or not height:
+            return preview
+        if isinstance(objects, list):
+            bxs = [_pick(o, BBOX_KEYS) for o in objects]
+            cats = [_pick(o, CATEGORY_KEYS) for o in objects]
+        else:
+            bxs, cats = _pick(objects, BBOX_KEYS) or [], _pick(objects, CATEGORY_KEYS) or []
+        fmt = _box_format([(list(bxs), width, height)])
+        for box, cat in list(zip(bxs, cats, strict=False))[:40]:
+            if not box or len(box) != 4:
+                continue
+            a, b, c, d = (float(v) for v in box)
+            if fmt == "norm_xywh":
+                a, b, c, d = a * width, b * height, c * width, d * height
+            elif fmt == "xyxy":
+                c, d = c - a, d - b
+            if c <= 0 or d <= 0:
+                continue
+            cid = int(cat) if isinstance(cat, int | float) else 0
+            label = names[cid] if 0 <= cid < len(names) else (str(cat) if cat is not None else None)
+            preview.boxes.append(Box(x=max(0.0, a / width), y=max(0.0, b / height),
+                                     w=min(1.0, c / width), h=min(1.0, d / height),
+                                     cls=cid, label=label))
+        return preview
+    return None
+
+
+def add_previews(candidates: list[Candidate], client: httpx.Client) -> None:
+    """Fill in HF previews in parallel; a slow or broken viewer just means no picture."""
+    todo = [c for c in candidates if c.source == "huggingface" and c.preview is None]
+
+    def one(c: Candidate) -> Preview | None:
+        try:
+            return hf_preview(c.title, client)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            return None
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for c, preview in zip(todo, pool.map(one, todo), strict=True):
+            c.preview = preview
 
 
 def _safe_format(c: Candidate, client: httpx.Client) -> tuple[str, bool]:

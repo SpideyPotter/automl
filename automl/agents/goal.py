@@ -201,6 +201,12 @@ def _plan(study_id: int) -> None:
         _update(study_id, status=GoalStatus.failed, error=f"{type(exc).__name__}: {exc}")
 
 
+def recent(limit: int = 8) -> list[StudyGoal]:
+    """Goals started most recently, for the agent page."""
+    with session() as s:
+        return list(s.exec(select(StudyGoal).order_by(StudyGoal.created_at.desc()).limit(limit)).all())
+
+
 def recover() -> int:
     """After a restart, pick up plans that were waiting or in progress."""
     with session() as s:

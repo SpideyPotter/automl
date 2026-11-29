@@ -49,6 +49,11 @@ happens on the server. The app holds no model code and no API keys.
   means someone already did it: refresh.
 - Search results are third-party text (titles, class names, "why"): render them as plain
   text, never as HTML or links other than `page_url`, and show `license` next to each.
+- Each candidate may have `preview {image, overlay, boxes[], aspect}`. Show results as image
+  cards: draw `image`; if `overlay` is set, stack it on top at the same size (Roboflow's
+  boxes, transparent PNG); otherwise draw each of `boxes` (x, y, w, h are 0-1 fractions of
+  the image) as a 2 dp outline coloured by `cls % 5`, with the first box of each label
+  tagged. No preview: a dark frame saying "No sample image".
 
 ## Servers to develop against
 

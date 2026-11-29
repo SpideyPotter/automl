@@ -345,8 +345,8 @@ to `/studies/{id}/experiment-plan`, then submit the returned `models` to
 
 ## Start from a goal
 
-The Studies page opens with **What do you want to detect?** Type a goal in
-plain words, e.g. "potholes on roads from a dashcam", and AutoMl:
+Open **Agent** in the top bar (or `/agent`) and finish the sentence "Find a
+dataset for …", e.g. "potholes on roads from a dashcam". The agent:
 
 1. turns it into short searches and the object names it implies (LLM; without
    one, the goal's own words are used),
@@ -357,6 +357,12 @@ plain words, e.g. "potholes on roads from a dashcam", and AutoMl:
    scripts are shown greyed out),
 4. ranks them on class match, size, license and popularity, and lets the LLM
    reorder the top few with one line on why each fits.
+
+Results are a sheet of sample images from each dataset with its own boxes
+drawn on them: Roboflow's thumbnail plus its annotation overlay, or the first
+row from Hugging Face's dataset viewer with its boxes drawn by the page.
+Preview images are only taken from Roboflow and Hugging Face hosts. Goals you
+started are listed under **Your goals** with where each one stands.
 
 Nothing downloads until you press **Use this dataset**. That creates the study,
 and once the dataset is ready an experiment plan is drafted from the same goal

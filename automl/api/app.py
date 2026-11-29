@@ -691,9 +691,9 @@ def ui_create_study(
     return RedirectResponse(f"/studies/{study.id}/view", status_code=303)
 
 
-@app.get("/find", response_class=HTMLResponse)
-def find_view(request: Request, goal: str = "", error: str | None = None):
-    """Describe a goal, see matching datasets, start a study on one."""
+@app.get("/agent", response_class=HTMLResponse)
+def agent_view(request: Request, goal: str = "", error: str | None = None):
+    """Describe a goal, see sample images from matching datasets, start a study on one."""
     result, problem = None, error
     if goal.strip():
         try:
@@ -701,10 +701,18 @@ def find_view(request: Request, goal: str = "", error: str | None = None):
         except dataset_search.SearchError as exc:
             problem = str(exc)
         except ValueError:
-            problem = "describe the goal in 3 to 500 characters"
-    return templates.TemplateResponse(request, "find.html", {
-        "goal": goal, "result": result, "error": problem, "nav": "studies", "health": healthz(),
+            problem = "Describe the goal in 3 to 500 characters."
+    return templates.TemplateResponse(request, "agent.html", {
+        "goal": goal, "result": result, "error": problem, "nav": "agent", "health": healthz(),
+        "recent": goal_agent.recent(),
     })
+
+
+@app.get("/find")
+def find_view(request: Request):
+    """The first version of the agent page lived here."""
+    query = f"?{request.url.query}" if request.url.query else ""
+    return RedirectResponse(f"/agent{query}", status_code=308)
 
 
 @app.post("/ui/studies/from-goal")
@@ -728,7 +736,7 @@ def ui_create_study_from_goal(
             ),
         ))
     except ValueError as exc:
-        return RedirectResponse(f"/find?goal={quote(goal)}&error={quote(str(exc))}", status_code=303)
+        return RedirectResponse(f"/agent?goal={quote(goal)}&error={quote(str(exc))}", status_code=303)
     return RedirectResponse(f"/studies/{study.id}/view", status_code=303)
 
 
