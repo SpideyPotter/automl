@@ -1,0 +1,22 @@
+{# A dataset's sample image with its boxes. size: "sm" for list rows, "" for cards. #}
+{% macro frame(sample, alt, size="", empty="No sample image", labels=true) %}
+<div class="frame{% if size %} frame-{{ size }}{% endif %}{% if not sample %} frame-empty{% endif %}">
+  {% if sample %}
+  <figure class="pic" style="--ar: {{ sample.aspect or (16 / 10) }}">
+    <img src="{{ sample.image }}" alt="{{ alt }}" loading="lazy" decoding="async">
+    {% if sample.boxes %}
+    <svg class="boxes" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+      {% for b in sample.boxes %}<rect class="k{{ b.cls % 5 }}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}"/>{% endfor %}
+    </svg>
+    {% if labels %}
+    {% set ns = namespace(seen=[]) %}
+    {% for b in sample.boxes %}{% if b.label and b.label not in ns.seen and ns.seen | length < 3 %}
+    {% set ns.seen = ns.seen + [b.label] %}
+    <span class="tag-on k{{ b.cls % 5 }}" style="left: {{ (b.x * 100) | round(2) }}%; top: {{ (b.y * 100) | round(2) }}%">{{ b.label }}</span>
+    {% endif %}{% endfor %}
+    {% endif %}
+    {% endif %}
+  </figure>
+  {% else %}{{ empty }}{% endif %}
+</div>
+{% endmacro %}

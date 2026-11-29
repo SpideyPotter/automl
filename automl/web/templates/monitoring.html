@@ -1,26 +1,95 @@
 {% extends "base.html" %}
 {% block title %}Monitoring · AutoMl{% endblock %}
 {% block body %}
+{% set cap = health.capacity if health else none %}
+<div id="mon" hx-get="/monitoring" hx-trigger="every 10s" hx-select="#mon" hx-swap="outerHTML">
 <h1 class="page-title">Monitoring</h1>
-<p class="page-description">Track experiments, queue states, and training capacity with Grafana and Prometheus.</p>
-<section>
-  <h2>Grafana</h2>
-  <p>The AutoMl Overview dashboard shows experiment and dataset counts, scheduler errors, and available training slots.</p>
-  <p><a href="{{ grafana_url }}" target="_blank" rel="noopener noreferrer">Open Grafana dashboard ↗</a></p>
+<p class="page-description">What the GPU and the queue are doing now, and the last {{ snap.days }} days. Refreshes every 10 seconds.</p>
+
+<dl class="mon-now">
+  <div><dt>GPU</dt><dd>
+    {% if health.scheduler_error %}<span class="state t-bad">Scheduler problem</span>
+    {% elif not cap %}<span class="state t-off">Unknown</span>
+    {% elif cap.free %}<span class="state t-ok">Free</span>
+    {% else %}<span class="state t-run">Busy</span>{% endif %}
+    {% if cap %}<span class="mon-sub">{{ cap.free }} of {{ cap.total }} slot{{ '' if cap.total == 1 else 's' }} free</span>{% endif %}
+  </dd></div>
+  <div><dt>Training now</dt><dd class="num-t">{{ snap.states.get('running', 0) }}</dd></div>
+  <div><dt>Waiting</dt><dd class="num-t">{{ snap.states.get('queued', 0) + snap.states.get('submitted', 0) }}</dd></div>
+  <div><dt>Finished, last {{ snap.days }} days</dt><dd class="num-t">{{ snap.finished }}</dd></div>
+  <div><dt>Failed, last {{ snap.days }} days</dt><dd class="num-t{% if snap.failed %} bad-text{% endif %}">{{ snap.failed }}</dd></div>
+  <div><dt>GPU time used, last {{ snap.days }} days</dt><dd class="num-t">{{ snap.gpu_hours }} h</dd></div>
+</dl>
+{% if health.scheduler_error %}<p class="err">{{ health.scheduler_error }}</p>{% endif %}
+{% if cap and cap.foreign_usage %}<p class="note">{{ cap.foreign_usage }}</p>{% endif %}
+
+<section class="panel" aria-labelledby="q-title">
+  <h2 id="q-title">Queue</h2>
+  {% if snap.active %}
+  <ul class="active-list">
+    {% for item in snap.active %}{% set r = item.run %}
+    {% set total = r.config.get('train_args', {}).get('epochs', 0) %}
+    <li>
+      <a href="/runs/{{ r.id }}/view" class="active-name">{{ r.name }}</a>
+      <span class="dim sm">{{ item.study }}</span>
+      <span class="state t-{{ run_tone(r.state) }}">{{ run_word(r.state) }}</span>
+      {% if total %}<span class="active-progress"><span class="bar"><i style="width:{{ (100 * r.epochs_done / total)|round(1) }}%"></i></span>
+        <span class="dim sm">{{ r.epochs_done }} of {{ total }} epochs</span></span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="dim">Nothing is waiting or training. Queue experiments from a study page.</p>
+  {% endif %}
 </section>
-<section>
-  <h2>Prometheus</h2>
-  <p>Explore collected metrics and check the AutoMl scrape target.</p>
-  <p><a href="{{ prometheus_url }}" target="_blank" rel="noopener noreferrer">Open Prometheus ↗</a> · <a href="/metrics">View API metrics</a></p>
+
+{% set groups = failure_groups(snap.failed_runs) %}
+{% if groups %}
+<section class="panel" aria-labelledby="f-title">
+  <h2 id="f-title">Failures in the last {{ snap.days }} days</h2>
+  {% for g in groups %}
+  <div class="fail-group">
+    <div class="fail-text">
+      <p class="fail-why"><b>{{ g.runs | length }} run{{ '' if g.runs | length == 1 else 's' }}:</b> {{ g.message }}.</p>
+      {% if g.hint %}<p class="dim sm fail-hint">{{ g.hint }}</p>{% endif %}
+      <p class="fail-runs sm">{% for r in g.runs[:12] %}<a href="/runs/{{ r.id }}/view">{{ r.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if g.runs | length > 12 %} and {{ g.runs | length - 12 }} more{% endif %}</p>
+    </div>
+  </div>
+  {% endfor %}
 </section>
-<section>
-  <h2>Connect monitoring</h2>
-  <p>Grafana and Prometheus must be running separately. On the Linux host running Docker, start them from the project directory:</p>
-  <pre><code>export GRAFANA_ADMIN_PASSWORD='choose-a-strong-password'
+{% endif %}
+
+<section class="panel" aria-labelledby="d-title">
+  <h2 id="d-title">Datasets</h2>
+  <p>{% for key, label in [('ready', 'ready'), ('fetching', 'downloading'), ('validating', 'being checked'), ('failed', 'need attention')] %}{% if snap.datasets.get(key) %}<span class="mon-chip"><b class="num-t">{{ snap.datasets[key] }}</b> {{ label }}</span>{% endif %}{% endfor %}
+    <a href="/datasets/view">See all datasets</a></p>
+</section>
+</div>
+
+<section class="panel" aria-labelledby="g-title">
+  <h2 id="g-title">History and alerts in Grafana</h2>
+  <p>For charts over time, open the <a href="{{ grafana_url }}" target="_blank" rel="noopener noreferrer">AutoMl dashboard in Grafana</a>
+    or <a href="{{ prometheus_url }}" target="_blank" rel="noopener noreferrer">Prometheus</a>. The raw numbers are at <a href="/metrics">/metrics</a>.</p>
+  <details>
+    <summary class="dim sm" style="cursor:pointer">Set up Grafana and Prometheus</summary>
+    <p>On the Linux host running Docker, start them from the project directory:</p>
+    <pre><code>export GRAFANA_ADMIN_PASSWORD='choose-a-strong-password'
 docker compose -f monitoring/compose.yaml up -d</code></pre>
-  <p>Sign in to Grafana as <code>admin</code> with the password you chose. If the API runs inside a pod, forward its port 8000 to this host so Prometheus can collect metrics.</p>
-  <p>For access from your Mac, keep this command running in a Mac terminal, then use the links above:</p>
-  <pre><code>ssh -N -o ExitOnForwardFailure=yes -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 dgx</code></pre>
-  <p class="dim">Metrics describe the control plane. GPU utilization and memory require a separate GPU exporter.</p>
+    <p>Sign in to Grafana as <code>admin</code> with the password you chose. If the API runs inside a pod, forward its port 8000 to this host so Prometheus can collect metrics.</p>
+    <p>From your Mac, keep this running in a terminal, then use the links above:</p>
+    <pre><code>ssh -N -o ExitOnForwardFailure=yes -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 dgx</code></pre>
+    <p class="dim">These metrics describe the control plane. GPU utilisation and memory need a separate GPU exporter.</p>
+  </details>
 </section>
+<style>
+.mon-now { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:20px 28px; margin:8px 0 28px;
+  padding:20px 0; border-top:1px solid var(--line); }
+.mon-now dt { font-size:12px; color:var(--dim); margin-bottom:4px; }
+.mon-now dd { margin:0; font-size:28px; font-weight:600; line-height:1.1; }
+.mon-now dd .state { font-size:20px; }
+.mon-now dd .state::before { width:10px; height:10px; }
+.mon-sub { display:block; font-size:12px; font-weight:400; color:var(--dim); margin-top:4px; }
+.bad-text { color:var(--bad); }
+.mon-chip { margin-right:18px; }
+</style>
 {% endblock %}

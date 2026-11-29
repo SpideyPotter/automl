@@ -1,101 +1,127 @@
 {% extends "base.html" %}
 {% block title %}{{ run.name }} · AutoMl{% endblock %}
 {% block body %}
-<div class="panel page-overview">
-  <div class="dim sm"><a href="/studies/{{ run.study_id }}/view">← {{ study.name }}</a></div>
-  <div class="row" style="justify-content:space-between;margin-top:6px">
-    <div>
-      <h1 class="page-title">{{ run.name }}</h1>
-      <div class="dim sm">
-        {{ run.model }} · <span class="badge s-{{ run.state.value }}">{{ run.state.value }}</span>
-        · <span id="prog">{{ run.epochs_done }}</span>/{{ run.config.get('train_args',{}).get('epochs','?') }} epochs
-        {% if summary.get('train_seconds') %} · {{ (summary.train_seconds / 60)|round(1) }} min{% endif %}
-      </div>
-    </div>
-    <div class="row">
-      {% if artifacts or summary %}
-        <a class="ghost" href="/runs/{{ run.id }}/weights"
-           >Download best.pt</a>
-      {% endif %}
-      {% if run.state.value in ('queued','submitted','running') %}
-      <form method="post" action="/runs/{{ run.id }}/cancel"><button class="ghost danger">Cancel run</button></form>
-      {% endif %}
-    </div>
+{% set total_epochs = run.config.get('train_args',{}).get('epochs','?') %}
+<div class="run-head">
+  <div>
+    <p class="study-kicker"><a href="/studies/{{ run.study_id }}/view">{{ study.name }}</a></p>
+    <h1 class="page-title">{{ run.name }}</h1>
+    <p class="run-facts">
+      <span class="state t-{{ run_tone(run.state) }}">{{ run_word(run.state) }}</span>
+      <span>{{ run.model }}</span>
+      <span><span id="prog">{{ run.epochs_done }}</span> of {{ total_epochs }} epochs</span>
+      {% if summary.get('train_seconds') %}<span>{{ (summary.train_seconds / 60)|round(1) }} minutes</span>{% endif %}
+    </p>
   </div>
-
-  {% if run.error %}
-    <div class="err" style="margin-top:10px">
-      {% if diagnosis %}<b>{{ diagnosis.message }}</b>{% else %}{{ run.error.splitlines()[0] }}{% endif %}
-    </div>
-    {% if diagnosis and diagnosis.hint %}<div class="hint">{{ diagnosis.hint }}</div>{% endif %}
-    <details style="margin-top:8px">
-      <summary class="dim sm" style="cursor:pointer">raw error and backend diagnostics</summary>
-      <pre class="log" style="height:200px;margin-top:6px">{{ run.error }}</pre>
-    </details>
-  {% endif %}
+  <div class="row">
+    {% if artifacts or summary %}<a class="ghost" href="/runs/{{ run.id }}/weights">Download best.pt</a>{% endif %}
+    {% if run.state.value in ACTIVE %}
+    <form method="post" action="/runs/{{ run.id }}/cancel" onsubmit="return confirm('Cancel {{ run.name }}? It stops and can\'t be resumed.')">
+      <button class="ghost danger">Cancel run</button></form>
+    {% endif %}
+  </div>
 </div>
 
-{% if summary.get('metrics') %}
-<div class="panel">
-  <h2>Result</h2>
-  <div class="row" style="gap:28px">
-    {% set m = summary.metrics %}
-    {% for label, key, fmt in [('mAP50-95','map50_95','%.4f'), ('mAP50','map50','%.4f'),
-                               ('precision','precision','%.3f'), ('recall','recall','%.3f')] %}
-      {% if m.get(key) is not none %}
-      <div><div class="dim sm">{{ label }}</div><div style="font-size:20px;font-weight:600">{{ fmt|format(m[key]) }}</div></div>
-      {% endif %}
-    {% endfor %}
-    {% if summary.get('params') %}
-    <div><div class="dim sm">params</div><div style="font-size:20px;font-weight:600">{{ '{:,}'.format(summary.params) }}</div></div>
-    {% endif %}
-    {% if summary.get('gflops') %}
-    <div><div class="dim sm">GFLOPs</div><div style="font-size:20px;font-weight:600">{{ summary.gflops }}</div></div>
-    {% endif %}
-    {% if summary.get('best_epoch') %}
-    <div><div class="dim sm">best epoch</div><div style="font-size:20px;font-weight:600">{{ summary.best_epoch }}</div></div>
-    {% endif %}
+{% if run.error %}
+<div class="fail-group run-fail">
+  <div class="fail-text">
+    <p class="fail-why"><b>{% if diagnosis %}{{ diagnosis.message }}.{% else %}{{ run.error.splitlines()[0] }}{% endif %}</b></p>
+    {% if diagnosis and diagnosis.hint %}<p class="dim sm fail-hint">{{ diagnosis.hint }}</p>{% endif %}
+    <details><summary class="dim sm" style="cursor:pointer">Full error</summary>
+      <pre class="log" style="max-height:200px;margin-top:6px">{{ run.error }}</pre></details>
   </div>
+  {% if run.state.value == 'failed' and not run.config.get('retried_as') and (not diagnosis or diagnosis.kind != 'cancelled') %}
+  <form method="post" action="/ui/studies/{{ run.study_id }}/retry" class="fail-retry">
+    <input type="hidden" name="run_ids" value="{{ run.id }}"><button type="submit" class="ghost">Retry this run</button>
+  </form>
+  {% elif run.config.get('retried_as') %}
+  <p class="sm fail-retry"><a href="/runs/{{ run.config.retried_as }}/view">See the retry</a></p>
+  {% endif %}
 </div>
 {% endif %}
 
-<div class="grid2">
+{% if summary.get('metrics') %}
+{% set m = summary.metrics %}
+<section class="panel run-result" aria-labelledby="result-title">
+  <h2 id="result-title" class="visually-hidden">Result</h2>
+  {% if m.get('map50_95') is not none %}
+  <div class="hero-metric">
+    <span class="hero-value num-t">{{ '%.4f'|format(m.map50_95) }}</span>
+    <span class="hero-label">mAP50-95 on the validation images</span>
+  </div>
+  {% endif %}
+  <dl class="metric-row">
+    {% for label, key, fmt in [('mAP50','map50','%.4f'), ('Precision','precision','%.3f'), ('Recall','recall','%.3f')] %}
+    {% if m.get(key) is not none %}<div><dt>{{ label }}</dt><dd class="num-t">{{ fmt|format(m[key]) }}</dd></div>{% endif %}
+    {% endfor %}
+    {% if summary.get('gflops') %}<div><dt>GFLOPs</dt><dd class="num-t">{{ summary.gflops }}</dd></div>{% endif %}
+    {% if summary.get('params') %}<div><dt>Parameters</dt><dd class="num-t">{{ '%.1f'|format(summary.params / 1e6) }} M</dd></div>{% endif %}
+    {% if summary.get('best_epoch') %}<div><dt>Best epoch</dt><dd class="num-t">{{ summary.best_epoch }} of {{ run.epochs_done }}</dd></div>{% endif %}
+  </dl>
+</section>
+{% endif %}
+
+{% set pred = artifacts | selectattr('label', 'equalto', 'Validation predictions') | first %}
+{% set truth = artifacts | selectattr('label', 'equalto', 'Validation ground truth') | first %}
+{% if pred and truth %}
+<section class="panel" aria-labelledby="pvt-title">
+  <h2 id="pvt-title">What the model found</h2>
+  <p class="dim sm" style="margin:-10px 0 14px">The same validation images: the model's boxes on the left, the labels it should match on the right.</p>
+  <div class="pvt">
+    {% for a, cap in [(pred, 'Model predictions'), (truth, 'Ground truth labels')] %}
+    <figure>
+      <button type="button" class="zoom" data-src="/runs/{{ run.id }}/artifact?path={{ a.path|urlencode }}" data-caption="{{ cap }}">
+        <img src="/runs/{{ run.id }}/artifact?path={{ a.path|urlencode }}" alt="{{ cap }} on a batch of validation images" loading="lazy">
+      </button>
+      <figcaption>{{ cap }}</figcaption>
+    </figure>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% set show_charts = run.epochs_done or run.state.value in ACTIVE %}
+<div class="grid2" {% if not show_charts %}hidden{% endif %}>
   <div class="panel"><h2>Loss</h2><canvas id="lossChart" height="190"></canvas></div>
-  <div class="panel"><h2>mAP / precision / recall</h2><canvas id="mapChart" height="190"></canvas></div>
+  <div class="panel"><h2>mAP, precision and recall</h2><canvas id="mapChart" height="190"></canvas></div>
 </div>
 
 {% if per_class %}
-<div class="panel">
-  <h2>Per-class AP <span class="sub">— where the model is actually weak</span></h2>
-  <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable results table">
-  <table>
-    <tr><th>Class</th><th class="num">Instances</th><th class="num">P</th><th class="num">R</th>
-        <th class="num">AP50</th><th class="num">AP50-95</th></tr>
+{% set class_names = dataset.class_names if dataset else [] %}
+<section class="panel" aria-labelledby="pc-title">
+  <h2 id="pc-title">Per class <span class="sub">weakest first</span></h2>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Per-class results">
+  <table class="board">
+    <thead><tr><th>Class</th><th class="num">Instances</th><th class="num">Precision</th><th class="num">Recall</th>
+        <th class="num">AP50</th><th class="num">AP50-95</th></tr></thead>
+    <tbody>
     {% for c in per_class | sort(attribute='map50_95') %}
+    {% set idx = class_names.index(c['class']) if c['class'] in class_names else loop.index0 %}
     <tr>
-      <td>{{ c['class'] }}</td>
-      <td class="num dim">{{ c.get('instances', '—') }}</td>
-      <td class="num">{{ '%.3f'|format(c.precision) if c.get('precision') is not none else '—' }}</td>
-      <td class="num">{{ '%.3f'|format(c.recall) if c.get('recall') is not none else '—' }}</td>
-      <td class="num">{{ '%.4f'|format(c.map50) if c.get('map50') is not none else '—' }}</td>
-      <td class="num"><b>{{ '%.4f'|format(c.map50_95) if c.get('map50_95') is not none else '—' }}</b></td>
+      <td data-label="Class"><i class="sw k{{ idx % 5 }}"></i> {{ c['class'] }}</td>
+      <td data-label="Instances" class="num dim">{{ c.get('instances', '—') }}</td>
+      <td data-label="Precision" class="num">{{ '%.3f'|format(c.precision) if c.get('precision') is not none else '—' }}</td>
+      <td data-label="Recall" class="num">{{ '%.3f'|format(c.recall) if c.get('recall') is not none else '—' }}</td>
+      <td data-label="AP50" class="num">{{ '%.4f'|format(c.map50) if c.get('map50') is not none else '—' }}</td>
+      <td data-label="AP50-95" class="num map-cell">{% if c.get('map50_95') is not none %}<span class="map-bar k-bar k{{ idx % 5 }}" style="--w: {{ (100 * c.map50_95) | round(1) }}"></span><b>{{ '%.4f'|format(c.map50_95) }}</b>{% else %}—{% endif %}</td>
     </tr>
     {% endfor %}
+    </tbody>
   </table>
   </div>
-  <p class="dim sm" style="margin-bottom:0">Sorted weakest first. Compare instance counts before reading a low AP as a model problem.</p>
-</div>
+  <p class="dim sm" style="margin-bottom:0">Check the instance count before blaming the model: a class with few examples often scores low for that reason alone.</p>
+</section>
 {% endif %}
 
 {% if artifacts %}
 <div class="panel">
-  <h2>Plots <span class="sub">— written by Ultralytics for this run</span></h2>
+  <h2>Plots <span class="sub">select one to see it full size</span></h2>
   <div class="gallery">
-    {% for a in artifacts %}
+    {% for a in artifacts if not (pred and truth and a.label in ('Validation predictions', 'Validation ground truth')) %}
     <figure>
-      <a href="/runs/{{ run.id }}/artifact?path={{ a.path|urlencode }}" target="_blank">
+      <button type="button" class="zoom" data-src="/runs/{{ run.id }}/artifact?path={{ a.path|urlencode }}" data-caption="{{ a.label }}">
         <img src="/runs/{{ run.id }}/artifact?path={{ a.path|urlencode }}" alt="{{ a.label }}" loading="lazy">
-      </a>
+      </button>
       <figcaption>{{ a.label }}</figcaption>
     </figure>
     {% endfor %}
@@ -104,7 +130,7 @@
 {% endif %}
 
 <div class="panel">
-  <h2>Provenance <span class="sub">— what produced this number</span></h2>
+  <h2>How this was trained</h2>
   <div class="grid2">
     <dl class="kv">
       <dt>dataset</dt><dd>{{ provenance.dataset_url or '—' }}</dd>
@@ -133,6 +159,55 @@
   <pre class="log" id="log">connecting…</pre>
 </div>
 
+<dialog class="lightbox" aria-label="Plot">
+  <form method="dialog"><button class="ghost lightbox-close" aria-label="Close">Close</button></form>
+  <img alt="">
+  <p class="lightbox-caption"></p>
+</dialog>
+<style>
+.run-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:8px 0 20px; }
+.run-facts { display:flex; flex-wrap:wrap; gap:4px 18px; align-items:center; margin:8px 0 0; color:var(--dim); font-size:13px; }
+.run-fail { margin:0 0 8px; }
+.run-result { display:flex; flex-wrap:wrap; align-items:flex-end; gap:20px 56px; }
+.hero-metric { display:flex; flex-direction:column; }
+.hero-value { font-size:clamp(40px, 6vw, 56px); line-height:1; font-weight:650; letter-spacing:-.02em; }
+.hero-label { margin-top:8px; font-size:13px; color:var(--dim); }
+.metric-row { display:flex; flex-wrap:wrap; gap:12px 32px; margin:0; }
+.metric-row dt { font-size:12px; color:var(--dim); }
+.metric-row dd { margin:2px 0 0; font-size:18px; font-weight:600; }
+.pvt { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.pvt figure, .gallery figure { margin:0; }
+.zoom { display:block; padding:0; border:0; background:none; width:100%; cursor:zoom-in; border-radius:0; }
+.zoom:hover { background:none; }
+.zoom img { width:100%; display:block; }
+.pvt figcaption, .gallery figcaption { font-size:12px; color:var(--dim); margin-top:6px; }
+.k-bar.k0 { background:var(--k0); } .k-bar.k1 { background:var(--k1); } .k-bar.k2 { background:var(--k2); }
+.k-bar.k3 { background:var(--k3); } .k-bar.k4 { background:var(--k4); }
+.sw { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px; }
+.sw.k0 { background:var(--k0); } .sw.k1 { background:var(--k1); } .sw.k2 { background:var(--k2); }
+.sw.k3 { background:var(--k3); } .sw.k4 { background:var(--k4); }
+.lightbox { max-width:min(1200px, 94vw); max-height:94vh; padding:16px; border:0; background:var(--bg); color:var(--fg); }
+.lightbox::backdrop { background:rgb(15 18 24 / .8); }
+.lightbox img { display:block; max-width:100%; max-height:calc(94vh - 90px); margin:0 auto; }
+.lightbox form { display:flex; justify-content:flex-end; margin:0 0 8px; }
+.lightbox-caption { margin:8px 0 0; font-size:13px; color:var(--dim); }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+@media (max-width:640px) { .run-head { flex-direction:column; } .pvt { grid-template-columns:1fr; } }
+</style>
+<script>
+(function() {
+  const box = document.querySelector('.lightbox');
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.zoom');
+    if (!b) return;
+    box.querySelector('img').src = b.dataset.src;
+    box.querySelector('img').alt = b.dataset.caption;
+    box.querySelector('.lightbox-caption').textContent = b.dataset.caption;
+    box.showModal();
+  });
+  box.addEventListener('click', e => { if (e.target === box) box.close(); });
+})();
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
 const RUN_ID = {{ run.id }};
@@ -149,7 +224,7 @@ function mkChart(id, series) {
     options: {
       responsive: true, animation: false, interaction: { mode: 'index', intersect: false },
       scales: {
-        x: { title:{display:true,text:'epoch',color:dim}, ticks:{color:dim}, grid:{color:line} },
+        x: { title:{display:true,text:'epoch',color:dim}, ticks:{color:dim, maxRotation:0, autoSkipPadding:16}, grid:{display:false} },
         y: { ticks:{color:dim}, grid:{color:line}, beginAtZero:true }
       },
       plugins: { legend:{ labels:{color:dim, boxWidth:10, font:{size:11}} } }
@@ -180,7 +255,13 @@ function pushEpoch(rec) {
 }
 
 const logEl = document.getElementById('log');
+// Trainers write terminal colour codes and progress-bar redraws; keep the text.
+const ANSI = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b[()][A-Z0-9]|\x1b[=>]/g;
+function clean(text) {
+  return text.replace(ANSI, '').split('\n').map(l => l.split('\r').filter(Boolean).pop() || '').join('\n');
+}
 function appendLog(text) {
+  text = clean(text);
   const atBottom = logEl.scrollHeight - logEl.clientHeight - logEl.scrollTop < 40;
   logEl.textContent += text + "\n";
   if (atBottom) logEl.scrollTop = logEl.scrollHeight;
@@ -191,7 +272,7 @@ function appendLog(text) {
     fetch(`/runs/${RUN_ID}/events`).then(r => r.json()),
     fetch(`/runs/${RUN_ID}/logs?tail=400`).then(r => r.json()),
   ]);
-  logEl.textContent = (lg.lines || []).join("\n") + "\n";
+  logEl.textContent = clean((lg.lines || []).join("\n")) + "\n";
   logEl.scrollTop = logEl.scrollHeight;
   (ev.events || []).filter(e => e.kind === 'epoch').forEach(pushEpoch);
 

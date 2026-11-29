@@ -248,6 +248,52 @@ def create_study(payload: StudyCreate) -> Study:
         return s.get(Study, study_id)
 
 
+def retry_failed(study_id: int, run_ids: list[int] | None = None) -> list[Run]:
+    """Queue a fresh copy of failed runs, with the same model and settings.
+
+    The failed run stays as history (its logs explain what went wrong) and is
+    marked with the copy's id, so it isn't offered for retry twice.
+    """
+    with session() as s:
+        study = s.get(Study, study_id)
+        if not study:
+            raise ValueError(f"no study {study_id}")
+        runs = s.exec(select(Run).where(Run.study_id == study_id)).all()
+        taken = {r.name for r in runs}
+        next_pos = max((r.position for r in runs), default=-1) + 1
+        wanted = set(run_ids) if run_ids else None
+        failed = [r for r in runs if r.state is RunState.failed and not r.config.get("retried_as")
+                  and (wanted is None or r.id in wanted)]
+        if not failed:
+            raise ValueError("no failed runs to retry")
+        created = []
+        for offset, old in enumerate(sorted(failed, key=lambda r: r.position)):
+            base = old.name.removesuffix("-retry")
+            name, n = f"{base}-retry", 2
+            while name in taken:
+                name, n = f"{base}-retry{n}", n + 1
+            taken.add(name)
+            config = {k: v for k, v in old.config.items() if k != "retried_as"}
+            run = Run(study_id=study_id, name=name, model=old.model, position=next_pos + offset,
+                      state=RunState.queued, config_json=Run.dumps(config))
+            s.add(run)
+            created.append((old, run))
+        study.status = StudyStatus.pending
+        s.add(study)
+        s.commit()
+        for old, run in created:
+            s.refresh(run)
+            config = old.config
+            config["retried_as"] = run.id
+            old.config_json = Run.dumps(config)
+            s.add(old)
+        s.commit()
+        out = [run for _, run in created]
+        for run in out:
+            s.refresh(run)
+        return out
+
+
 def leaderboard(study_id: int, queue: dict[int, int] | None = None) -> list[LeaderboardRow]:
     """Ranked by mAP50-95 then mAP50, with unfinished runs last.
 
@@ -327,6 +373,48 @@ def study_summaries() -> list[dict[str, Any]]:
                 }
             )
     return out
+
+
+def monitoring_snapshot(days: int = 7) -> dict[str, Any]:
+    """Live numbers for the Monitoring page, straight from the database."""
+    from datetime import timedelta
+
+    from automl.core.db import utcnow
+
+    since = utcnow() - timedelta(days=days)
+
+    def aware(dt):
+        return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=since.tzinfo)
+
+    with session() as s:
+        sandbox = {st.id for st in s.exec(select(Study).where(Study.name == SANDBOX_STUDY)).all()}
+        runs = [r for r in s.exec(select(Run)).all() if r.study_id not in sandbox]
+        datasets = s.exec(select(Dataset)).all()
+        studies = {st.id: st.name for st in s.exec(select(Study)).all()}
+    states: dict[str, int] = {}
+    for r in runs:
+        states[r.state.value] = states.get(r.state.value, 0) + 1
+    # A run that failed before it started may have no finish time; use creation.
+    recent = [r for r in runs if r.state.value not in ("queued", "submitted", "running")
+              and aware(r.finished_at or r.created_at) >= since]
+    finished = [r for r in recent if r.state is RunState.succeeded]
+    failed_recent = [r for r in recent if r.state is RunState.failed]
+    gpu_seconds = sum(r.train_seconds or 0 for r in finished)
+    active = sorted((r for r in runs if r.state.value in ("queued", "submitted", "running")),
+                    key=lambda r: (r.state.value != "running", r.position, r.id))
+    ds_states: dict[str, int] = {}
+    for d in datasets:
+        ds_states[d.status.value] = ds_states.get(d.status.value, 0) + 1
+    return {
+        "days": days,
+        "states": states,
+        "active": [{"run": r, "study": studies.get(r.study_id, "")} for r in active[:10]],
+        "finished": len(finished),
+        "failed": len(failed_recent),
+        "failed_runs": failed_recent,
+        "gpu_hours": round(gpu_seconds / 3600, 1),
+        "datasets": ds_states,
+    }
 
 
 def run_detail(run_id: int) -> dict[str, Any]:

@@ -32,6 +32,24 @@ def _halve(text: str) -> str | None:
 
 RULES: list[tuple[str, str, str, str]] = [
     (
+        r"exceeded quota|forbidden: exceeded|ResourceQuota",
+        "quota",
+        "The GPU quota was full at submission",
+        "Another job held the GPU slice. Retry once it has finished.",
+    ),
+    (
+        r"No space left on device|Errno 28",
+        "disk_full",
+        "The disk ran out of space during training",
+        "Free space on the shared volume (old runs and caches), then retry.",
+    ),
+    (
+        r"non-finite training loss|loss is nan|nan loss|loss.*\bnan\b",
+        "diverged",
+        "Training diverged: the loss became NaN",
+        "Retry with a lower learning rate (lr0) or a smaller batch.",
+    ),
+    (
         r"CUDA out of memory|CUBLAS_STATUS_ALLOC_FAILED|out of memory",
         "oom",
         "CUDA out of memory on the GPU slice",

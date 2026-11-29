@@ -207,6 +207,11 @@ def recent(limit: int = 8) -> list[StudyGoal]:
         return list(s.exec(select(StudyGoal).order_by(StudyGoal.created_at.desc()).limit(limit)).all())
 
 
+def by_study() -> dict[int, dict[str, Any]]:
+    with session() as s:
+        return {g.study_id: to_json(g) for g in s.exec(select(StudyGoal)).all()}
+
+
 def recover() -> int:
     """After a restart, pick up plans that were waiting or in progress."""
     with session() as s:

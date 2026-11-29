@@ -107,6 +107,103 @@ tr:hover td { background:color-mix(in srgb,var(--panel2) 65%,transparent); }
 .s-succeeded,.v-plateaued { color:var(--ok); }
 .s-failed,.v-overfitting { color:var(--bad); }
 .v-too_short,.v-unknown { color:var(--dim); }
+/* One status vocabulary: a coloured dot and a plain word. */
+.state { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:500; white-space:nowrap; }
+.state::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor; flex-shrink:0; }
+.t-ok { color:var(--ok); } .t-run { color:var(--run); } .t-wait { color:var(--warn); }
+.t-bad { color:var(--bad); } .t-off { color:var(--dim); }
+.t-run::before { box-shadow:0 0 0 3px color-mix(in srgb,var(--run) 22%,transparent); }
+.warn-text { color:var(--warn); }
+.num, .num-t, .board td { font-variant-numeric:tabular-nums; }
+
+/* Sample images with their boxes: the same look on every page. One colour per class index. */
+:root { --k0:#ffb000; --k1:#00c2ff; --k2:#ff4fa0; --k3:#7cff6b; --k4:#b18cff; --mat:#20242c; }
+.frame { position:relative; aspect-ratio:16 / 10; background:var(--mat); container-type:size; overflow:hidden; }
+.pic { position:absolute; inset:0; margin:auto; aspect-ratio:var(--ar);
+  width:min(100cqw, calc(100cqh * var(--ar))); height:auto; }
+.pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; display:block; }
+.boxes { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.boxes rect { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; }
+.boxes .k0 { stroke:var(--k0); } .boxes .k1 { stroke:var(--k1); } .boxes .k2 { stroke:var(--k2); }
+.boxes .k3 { stroke:var(--k3); } .boxes .k4 { stroke:var(--k4); }
+.tag-on { position:absolute; transform:translateY(-100%); padding:0 4px; font-size:10px; line-height:15px;
+  font-weight:600; color:#111827; white-space:nowrap; max-width:60%; overflow:hidden; text-overflow:ellipsis; }
+.tag-on.k0 { background:var(--k0); } .tag-on.k1 { background:var(--k1); } .tag-on.k2 { background:var(--k2); }
+.tag-on.k3 { background:var(--k3); } .tag-on.k4 { background:var(--k4); }
+.frame-sm { aspect-ratio:16 / 10; width:112px; flex-shrink:0; }
+.frame-sm .boxes rect { stroke-width:1.5; }
+.frame-empty { display:grid; place-items:center; color:#a1a9b5; font-size:11px; text-align:center; padding:4px; }
+/* Study page */
+.study-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding:8px 0 4px; }
+.study-kicker { margin:0 0 6px; font-size:13px; }
+.study-state { margin:8px 0 0; }
+.dataset-facts { display:flex; flex-wrap:wrap; gap:10px 32px; margin:20px 0 8px; padding:16px 0 0;
+  border-top:1px solid var(--line); }
+.dataset-facts div { min-width:0; }
+.dataset-facts dt { font-size:12px; color:var(--dim); margin:0 0 2px; }
+.dataset-facts dd { margin:0; font-size:14px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.results-lead { margin:0 0 16px; max-width:72ch; line-height:1.55; }
+.tradeoff { margin:0 0 24px; max-width:760px; }
+.tradeoff svg { width:100%; height:auto; display:block; overflow:visible; }
+.tradeoff .grid { stroke:var(--line); stroke-width:1; }
+.tradeoff .tick, .tradeoff .axis { fill:var(--dim); font-size:11px; }
+.tradeoff .front { fill:none; stroke:var(--accent); stroke-width:1.5; stroke-dasharray:4 3; }
+.tradeoff .pt { fill:color-mix(in srgb,var(--dim) 55%,transparent); }
+.tradeoff .pt.on-front { fill:var(--accent); stroke:var(--bg); stroke-width:2; }
+.tradeoff a:hover .pt, .tradeoff a:focus .pt { fill:var(--fg); }
+.tradeoff .pt-label { fill:var(--fg); font-size:11px; font-weight:600; }
+.tradeoff figcaption { margin-top:6px; max-width:72ch; }
+.map-cell { position:relative; min-width:110px; }
+.map-bar { position:absolute; left:8px; right:auto; bottom:6px; height:3px; width:calc((100% - 16px) * var(--w) / 100);
+  background:color-mix(in srgb,var(--accent) 35%,transparent); border-radius:2px; }
+.active-list, .fail-runs { margin:0; padding:0; list-style:none; }
+.active-list li { display:flex; flex-wrap:wrap; align-items:center; gap:8px 20px; padding:12px 0;
+  border-bottom:1px solid var(--line); }
+.active-name { font-weight:600; min-width:140px; }
+.active-progress { display:inline-flex; align-items:center; gap:10px; flex:1; min-width:180px; }
+.active-progress .bar { flex:1; max-width:260px; }
+.sm-btn { padding:3px 10px; margin-left:auto; }
+.fail-group { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; padding:14px 0 14px 14px;
+  border-left:3px solid var(--bad); margin-bottom:12px; background:color-mix(in srgb,var(--bad) 4%,var(--bg)); }
+.fail-text { min-width:0; }
+.fail-why { margin:0 0 4px; }
+.fail-hint { margin:0 0 6px; }
+.fail-runs { overflow-wrap:anywhere; }
+.fail-retry { margin:0 14px 0 0; flex-shrink:0; }
+.cancelled-list summary { cursor:pointer; color:var(--dim); font-size:13px; }
+.add-panel h2 { margin-bottom:12px; }
+.tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:0 0 20px; overflow-x:auto; }
+.tabs .tab { background:transparent; color:var(--dim); border:0; border-bottom:2px solid transparent; border-radius:0;
+  padding:8px 12px; margin-bottom:-1px; font-weight:500; white-space:nowrap; }
+.tabs .tab:hover { background:transparent; color:var(--fg); }
+.tabs .tab[aria-selected="true"] { color:var(--fg); border-bottom-color:var(--accent); font-weight:600; }
+.tab-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--warn); margin-left:4px; vertical-align:middle; }
+.tab-intro { margin:0 0 16px; max-width:72ch; }
+.stop-study h2 { margin-bottom:6px; }
+.stop-study p { margin:0 0 12px; }
+/* Result tables become one card per row on phones; each cell names its column. */
+@media (max-width:640px) {
+  .board thead { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  .board, .board tbody, .board tr, .board td { display:block; width:100%; }
+  .table-scroll:has(.board) { overflow:visible; }
+  .board tr { padding:10px 0; border-bottom:1px solid var(--line); }
+  .board td { display:flex; justify-content:space-between; gap:12px; padding:3px 0; border:0; text-align:right; }
+  .board td::before { content:attr(data-label); color:var(--dim); font-size:12px; text-align:left; }
+  .board td:first-child { font-weight:600; font-size:15px; padding-bottom:6px; }
+  .board td.opt { display:none; }
+  .board tr:has(td.opt) { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:2px 12px; }
+  .board tr:has(td.opt) td:first-child { grid-column:1 / -1; }
+  .board tr:has(td.opt) td:not(:first-child) { flex-direction:column; align-items:flex-start; text-align:left; gap:0; }
+  .board td:first-child::before { content:none; }
+  .board .map-cell { min-width:0; }
+  .board .map-bar { display:none; }
+  tr:hover td { background:none; }
+}
+@media (max-width:640px) {
+  .study-head { flex-direction:column; }
+  .fail-group { flex-direction:column; gap:10px; }
+  .sm-btn { margin-left:0; }
+}
 .dim,.sub { color:var(--dim); }
 .sub { font-size:12px; font-weight:400; letter-spacing:0; }
 .sm { font-size:12px; }
@@ -177,15 +274,18 @@ pre.log { background:#12151a; color:#d1d7e0; padding:18px; height:380px; overflo
     <a href="/monitoring" class="{{ 'navon' if nav == 'monitoring' else '' }}">Monitoring</a>
   </nav>
   {% if health %}
-  <span class="meta">
-    <b>{{ health.profile }}</b> · {{ health.backend }}
-    {% if health.capacity %} · slots {{ health.capacity.free }}/{{ health.capacity.total }}{% endif %}
+  {% set cap = health.capacity %}
+  <span class="meta" title="Server profile {{ health.profile }}, {{ health.backend }} backend{% if cap %}, {{ cap.free }} of {{ cap.total }} GPU slots free{% endif %}">
+    {% if health.scheduler_error %}<span class="state t-bad">Scheduler problem</span>
+    {% elif not cap %}<span class="state t-off">GPU status unknown</span>
+    {% elif cap.free %}<span class="state t-ok">GPU free{% if cap.total > 1 %} ({{ cap.free }} of {{ cap.total }}){% endif %}</span>
+    {% else %}<span class="state t-run">GPU busy</span>{% endif %}
   </span>
-  {% if health.capacity and health.capacity.foreign_usage %}
-    <span class="note">⚠ {{ health.capacity.foreign_usage }}</span>
+  {% if cap and cap.foreign_usage %}
+    <span class="note">{{ cap.foreign_usage }}</span>
   {% endif %}
   {% if health.scheduler_error %}
-    <span class="note">⚠ scheduler: {{ health.scheduler_error }}</span>
+    <span class="note" title="{{ health.scheduler_error }}">Runs won't start until the scheduler recovers.</span>
   {% endif %}
   {% endif %}
   {% set me = request.state.user if request is defined and request.state.user is defined else none %}

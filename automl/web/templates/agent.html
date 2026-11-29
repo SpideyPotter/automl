@@ -142,7 +142,6 @@
 </div>
 
 <style>
-.agent { --k0:#ffb000; --k1:#00c2ff; --k2:#ff4fa0; --k3:#7cff6b; --k4:#b18cff; --mat:#20242c; }
 .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
 /* The ask: one sentence, the input finishes it. */
@@ -177,18 +176,6 @@
 /* The contact sheet. */
 .sheet { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:36px 24px;
   margin:28px 0 0; padding:0; list-style:none; }
-.frame { position:relative; aspect-ratio:16 / 10; background:var(--mat); container-type:size; overflow:hidden; }
-.pic { position:absolute; inset:0; margin:auto; aspect-ratio:var(--ar);
-  width:min(100cqw, calc(100cqh * var(--ar))); height:auto; }
-.pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; display:block; }
-.boxes { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
-.boxes rect { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; }
-.boxes .k0 { stroke:var(--k0); } .boxes .k1 { stroke:var(--k1); } .boxes .k2 { stroke:var(--k2); }
-.boxes .k3 { stroke:var(--k3); } .boxes .k4 { stroke:var(--k4); }
-.tag-on { position:absolute; transform:translateY(-100%); padding:0 4px; font-size:10px; line-height:15px;
-  font-weight:600; color:#111827; white-space:nowrap; max-width:60%; overflow:hidden; text-overflow:ellipsis; }
-.tag-on.k0 { background:var(--k0); } .tag-on.k1 { background:var(--k1); } .tag-on.k2 { background:var(--k2); }
-.tag-on.k3 { background:var(--k3); } .tag-on.k4 { background:var(--k4); }
 .no-pic { position:absolute; inset:0; display:grid; place-items:center; margin:0; color:#a1a9b5; font-size:13px; }
 .caption { padding-top:12px; }
 .caption h3 { font-size:15px; line-height:1.3; margin:0 0 4px; overflow-wrap:anywhere; }

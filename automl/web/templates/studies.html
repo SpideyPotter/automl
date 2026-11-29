@@ -11,36 +11,53 @@
     <a href="/agent" class="btnlink">Find a dataset with the agent</a>
   </div>
 </div>
+{% from "_sample.html" import frame %}
 {% if summaries %}
-<div class="table-scroll" tabindex="0" role="region" aria-label="Studies">
-<table>
-  <thead><tr><th>Study</th><th>Status</th><th class="num">Experiments</th><th class="num">Best mAP50–95</th><th>Top model</th></tr></thead>
-  <tbody>
+<ul class="study-list">
   {% for row in summaries %}
   {% set st = row.study %}
-  <tr>
-    <td>
-      <a class="study-name" href="/studies/{{ st.id }}/view">{{ st.name }}</a>
-      <span class="study-dataset trunc" {% if row.dataset %}title="{{ row.dataset.url }}"{% endif %}>
-        {% if row.dataset %}{{ row.dataset.url.rsplit('/', 1)[-1] }}{% if row.dataset.n_classes %} · {{ row.dataset.n_classes }} classes{% endif %}{% else %}No dataset{% endif %}
-      </span>
-    </td>
-    <td>
-      {% if row.dataset and row.dataset.status.value == 'failed' %}
-      <span class="badge s-failed">Dataset needs attention</span>
-      {% else %}
-      <span class="badge s-{{ 'succeeded' if st.status.value == 'done' else ('failed' if st.status.value == 'failed' else ('queued' if st.status.value == 'pending' else 'running')) }}">{{ st.status.value|capitalize }}</span>
-      {% endif %}
-      {% if row.active %}<div class="dim sm">{{ row.active }} queued or running</div>{% endif %}
-    </td>
-    <td class="num">{{ row.n_experiments }}</td>
-    <td class="num">{{ '%.4f'|format(row.best_map50_95) if row.best_map50_95 is not none else '—' }}</td>
-    <td class="dim">{{ row.best_name or '—' }}</td>
-  </tr>
+  {% set phase = study_phase(row.dataset, [], (goals | default({})).get(st.id), row.counts) %}
+  <li class="study-row">
+    <a class="study-link" href="/studies/{{ st.id }}/view" aria-label="{{ st.name }}"></a>
+    {{ frame(dataset_sample(row.dataset), "", size="sm", empty="No images yet", labels=false) }}
+    <div class="study-main">
+      <span class="study-name">{{ st.name }}</span>
+      <span class="study-dataset">{% if row.dataset %}{{ dataset_name(row.dataset) }}{% if row.dataset.n_classes %}, {{ row.dataset.n_classes }} class{{ '' if row.dataset.n_classes == 1 else 'es' }}{% endif %}{% else %}No dataset{% endif %}</span>
+    </div>
+    <div class="study-status">
+      <span class="state t-{{ phase[1] }}">{{ phase[0] }}</span>
+      {% if row.active %}<span class="dim sm">{{ row.active }} waiting or training</span>{% endif %}
+    </div>
+    <div class="study-count"><span class="cell-label">Experiments</span>{{ row.n_experiments }}</div>
+    <div class="study-best">
+      <span class="cell-label">Best mAP50-95</span>
+      {% if row.best_map50_95 is not none %}<b class="num-t">{{ '%.4f'|format(row.best_map50_95) }}</b>
+      <span class="dim sm">{{ row.best_name }}</span>{% else %}<span class="dim">Not yet</span>{% endif %}
+    </div>
+  </li>
   {% endfor %}
-  </tbody>
-</table>
-</div>
+</ul>
+<style>
+.study-list { margin:0; padding:0; list-style:none; border-top:1px solid var(--line); }
+.study-row { position:relative; display:grid; grid-template-columns:112px minmax(0, 2.2fr) minmax(0, 1.4fr) 90px minmax(0, 1.3fr);
+  gap:20px; align-items:center; padding:14px 0; border-bottom:1px solid var(--line); }
+.study-row:hover { background:color-mix(in srgb,var(--panel2) 65%,transparent); }
+.study-link { position:absolute; inset:0; z-index:1; }
+.study-link:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.study-main { min-width:0; }
+.study-main .study-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.study-row:hover .study-name { color:var(--accent); }
+.study-status { display:flex; flex-direction:column; gap:2px; }
+.study-count { font-variant-numeric:tabular-nums; }
+.study-best { display:flex; flex-direction:column; }
+.cell-label { display:block; font-size:12px; color:var(--dim); }
+@media (max-width:720px) {
+  .study-row { grid-template-columns:96px minmax(0, 1fr); gap:6px 14px; }
+  .study-row .frame-sm { width:96px; grid-row:span 3; align-self:start; }
+  .study-count { display:none; }
+  .study-best { flex-direction:row; gap:8px; align-items:baseline; }
+}
+</style>
 {% else %}
 <div class="empty-state">
   <h2>Your first experiment starts here</h2>

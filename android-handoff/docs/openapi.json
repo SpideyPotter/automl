@@ -876,6 +876,61 @@
         }
       }
     },
+    "/studies/{study_id}/retry": {
+      "post": {
+        "summary": "Retry Failed Runs",
+        "description": "Queue fresh copies of failed runs (all of them, or just run_ids).",
+        "operationId": "retry_failed_runs_studies__study_id__retry_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RetryRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{run_id}": {
       "get": {
         "summary": "Get Run",
@@ -1710,6 +1765,17 @@
         ],
         "title": "Body_ui_request_adapter_ui_studies__study_id__adapters_post"
       },
+      "Body_ui_retry_failed_runs_ui_studies__study_id__retry_post": {
+        "properties": {
+          "run_ids": {
+            "type": "string",
+            "title": "Run Ids",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "Body_ui_retry_failed_runs_ui_studies__study_id__retry_post"
+      },
       "Box": {
         "properties": {
           "x": {
@@ -2298,6 +2364,26 @@
         ],
         "title": "Preview",
         "description": "A sample image from the dataset.\n\nRoboflow sends a thumbnail and a transparent PNG of the same size with its\nboxes drawn (overlay). Hugging Face's dataset viewer sends an image and its\nraw boxes, which the page draws itself (boxes)."
+      },
+      "RetryRequest": {
+        "properties": {
+          "run_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Ids"
+          }
+        },
+        "type": "object",
+        "title": "RetryRequest"
       },
       "SearchRequest": {
         "properties": {

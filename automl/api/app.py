@@ -12,6 +12,7 @@ from urllib.parse import quote
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 from prometheus_client import CONTENT_TYPE_LATEST
 from sqlmodel import select
 from sse_starlette.sse import EventSourceResponse
@@ -39,6 +40,7 @@ from automl.core.schemas import (
 )
 from automl.datasets import search as dataset_search
 from automl.scheduler import Scheduler
+from automl.web import view as web_view
 from automl.training import generated
 from automl.training.catalog import RTDETR_MODELS, TORCHVISION_MODELS, YOLO_MODELS
 
@@ -76,6 +78,7 @@ app = FastAPI(
 )
 app.add_exception_handler(auth.SignInRequired, auth.sign_in_required_handler)
 templates = Jinja2Templates(directory=str(get_settings().root / "automl" / "web" / "templates"))
+web_view.register(templates.env)
 
 
 def _sched() -> Scheduler:
@@ -204,7 +207,8 @@ def studies_page(request: Request):
     return templates.TemplateResponse(
         request,
         "studies.html",
-        {"summaries": service.study_summaries(), "health": healthz(), "nav": "studies"},
+        {"summaries": service.study_summaries(), "goals": goal_agent.by_study(),
+         "health": healthz(), "nav": "studies"},
     )
 
 
@@ -215,6 +219,8 @@ def monitoring_page(request: Request):
         "monitoring.html",
         {
             "nav": "monitoring",
+            "health": healthz(),
+            "snap": service.monitoring_snapshot(),
             "grafana_url": str(request.url.replace(port=3000, path="/d/automl-overview", query="")),
             "prometheus_url": str(request.url.replace(port=9090, path="/", query="")),
         },
@@ -243,6 +249,17 @@ def datasets_page(request: Request):
         "datasets.html",
         {"datasets": datasets, "health": healthz(), "nav": "datasets"},
     )
+
+
+@app.get("/datasets/{dataset_id}/sample.jpg")
+def dataset_sample_image(dataset_id: int):
+    """A small sample image from the dataset, made the first time a page shows it."""
+    from automl.web import samples
+
+    path = samples.thumb_file(dataset_id)
+    if path is None:
+        raise HTTPException(404, "no sample image for this dataset yet")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
 # ---- datasets ------------------------------------------------------------
@@ -531,6 +548,36 @@ def run_convergence(run_id: int):
 @app.post("/studies/{study_id}/cancel")
 def cancel_study(study_id: int):
     return {"cancelled": _sched().cancel_study(study_id)}
+
+
+class RetryRequest(BaseModel):
+    run_ids: list[int] | None = None
+
+
+@app.post("/studies/{study_id}/retry")
+def retry_failed_runs(study_id: int, payload: RetryRequest | None = None):
+    """Queue fresh copies of failed runs (all of them, or just run_ids)."""
+    try:
+        runs = service.retry_failed(study_id, payload.run_ids if payload else None)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"created": [{"id": r.id, "name": r.name, "model": r.model} for r in runs]}
+
+
+@app.post("/ui/studies/{study_id}/cancel")
+def ui_cancel_study(study_id: int):
+    _sched().cancel_study(study_id)
+    return RedirectResponse(f"/studies/{study_id}/view", status_code=303)
+
+
+@app.post("/ui/studies/{study_id}/retry")
+def ui_retry_failed_runs(study_id: int, run_ids: str = Form("")):
+    ids = [int(x) for x in run_ids.split(",") if x.strip().isdigit()] or None
+    try:
+        service.retry_failed(study_id, ids)
+    except ValueError as exc:
+        return RedirectResponse(f"/studies/{study_id}/view?error={quote(str(exc))}", status_code=303)
+    return RedirectResponse(f"/studies/{study_id}/view", status_code=303)
 
 
 # ---- runs ----------------------------------------------------------------

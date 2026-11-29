@@ -107,7 +107,9 @@ def test_ui_shows_both_choices_without_modifying_dataset(db, dataset_factory):
     from pathlib import Path
 
     from jinja2 import Environment, FileSystemLoader
+    from automl.web import view
     templates = Environment(loader=FileSystemLoader(Path(__file__).resolve().parents[1] / "automl/web/templates"))
+    view.register(templates)  # the app adds the same helpers to its environment
     source = broken_dataset(dataset_factory)
     study_id, _, original_id = create_failed_study(source)
     detail = service.study_detail(study_id)

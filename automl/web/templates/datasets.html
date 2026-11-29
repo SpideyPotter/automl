@@ -1,38 +1,71 @@
 {% extends "base.html" %}
 {% block title %}Datasets · AutoMl{% endblock %}
 {% block body %}
+{% from "_sample.html" import frame %}
 <h1 class="page-title">Datasets</h1>
-<div class="page-description" style="margin-bottom:32px">
-  Cached by URL hash, so several studies over the same link cost one download.
+<p class="page-description" style="margin-bottom:32px">
+  Every dataset a study has used. Studies on the same link share one download.
+</p>
+{% if datasets %}
+<ul class="ds-sheet">
+  {% for d in datasets %}
+  {% set sp = (d.stats or {}).get('splits', {}) %}
+  {% set dw = dataset_word(d.status) %}
+  {% set problem = dataset_problem(d.error) if d.status.value == 'failed' else none %}
+  <li class="ds-card">
+    {{ frame(dataset_sample(d), "Sample image from " ~ dataset_name(d),
+             empty=("No images" if d.status.value == 'failed' else "Preparing…")) }}
+    <div class="ds-body">
+      <h2 title="{{ d.url }}"><a href="{{ d.url }}" target="_blank" rel="noopener noreferrer">{{ dataset_name(d) }}</a></h2>
+      <p class="ds-meta">
+        <span class="state t-{{ dw[1] }}">{{ dw[0] }}</span>
+        <span>{{ {'roboflow': 'Roboflow', 'huggingface': 'Hugging Face', 'gdrive': 'Google Drive', 'http': 'Download link'}.get(d.source, d.source) }}</span>
+      </p>
+      {% if d.status.value == 'ready' %}
+      <dl class="ds-facts">
+        <div><dt>Classes</dt><dd>{{ d.n_classes }}</dd></div>
+        <div><dt>Training</dt><dd>{{ '{:,}'.format(sp.get('train', {}).get('images', 0)) }}</dd></div>
+        <div><dt>Validation</dt><dd>{{ '{:,}'.format(sp.get('val', {}).get('images', 0)) }}</dd></div>
+        <div><dt>Boxes</dt><dd>{{ '{:,}'.format((d.stats or {}).get('total_boxes', 0)) }}</dd></div>
+      </dl>
+      {% if d.class_names %}
+      <p class="ds-classes">{% for name in d.class_names[:8] %}<span><i class="sw k{{ loop.index0 % 5 }}"></i>{{ name | truncate(24, true, '…') }}</span>{% endfor %}{% if d.class_names | length > 8 %}<span class="more">{{ d.class_names | length - 8 }} more</span>{% endif %}</p>
+      {% endif %}
+      {% for w in (d.stats or {}).get('warnings', []) %}<p class="note sm">{{ w }}</p>{% endfor %}
+      {% elif problem %}
+      <p class="ds-problem"><b>{{ problem[0] }}.</b>{% if problem[1] %} {{ problem[1] }}{% endif %}</p>
+      <details class="ds-raw"><summary>Error details</summary><pre>{{ d.error }}</pre></details>
+      {% endif %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty-state">
+  <h2>No datasets yet</h2>
+  <p>A dataset is added when you start a study, from a link or with the agent.</p>
+  <a href="/agent" class="btnlink">Find a dataset with the agent</a>
 </div>
-<div>
-  <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable results table">
-  <table>
-    <tr><th>#</th><th>Archive</th><th>Source</th><th>Status</th>
-        <th class="num">Classes</th><th class="num">Train</th><th class="num">Val</th><th class="num">Boxes</th></tr>
-    {% for d in datasets %}
-    {% set sp = (d.stats or {}).get('splits', {}) %}
-    <tr>
-      <td>{{ d.id }}</td>
-      <td class="trunc" title="{{ d.url }}">{{ d.url.rsplit('/', 1)[-1] }}</td>
-      <td class="dim">{{ d.source }}</td>
-      <td><span class="badge s-{{ 'succeeded' if d.status.value=='ready' else ('failed' if d.status.value=='failed' else 'running') }}">{{ d.status.value }}</span></td>
-      <td class="num">{{ d.n_classes or '—' }}</td>
-      <td class="num">{{ sp.get('train', {}).get('images', '—') }}</td>
-      <td class="num">{{ sp.get('val', {}).get('images', '—') }}</td>
-      <td class="num">{{ (d.stats or {}).get('total_boxes', '—') }}</td>
-    </tr>
-    {% if d.class_names %}
-    <tr><td></td><td colspan="7" class="dim sm">{{ d.class_names | join(', ') }}</td></tr>
-    {% endif %}
-    {% if d.error %}<tr><td></td><td colspan="7"><div class="err">{{ d.error }}</div></td></tr>{% endif %}
-    {% for w in (d.stats or {}).get('warnings', []) %}
-    <tr><td></td><td colspan="7"><p class="note" style="margin:0">⚠ {{ w }}</p></td></tr>
-    {% endfor %}
-    {% else %}
-    <tr><td colspan="8" class="dim">No datasets yet — they are created when you make a study.</td></tr>
-    {% endfor %}
-  </table>
-  </div>
-</div>
+{% endif %}
+<style>
+.ds-sheet { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:36px 24px; margin:0; padding:0; list-style:none; }
+.ds-body { padding-top:12px; }
+.ds-body h2 { font-size:15px; margin:0 0 6px; overflow-wrap:anywhere; }
+.ds-body h2 a { color:var(--fg); }
+.ds-meta { display:flex; flex-wrap:wrap; gap:4px 14px; align-items:center; margin:0 0 10px; font-size:12px; color:var(--dim); }
+.ds-meta .state { font-size:12px; }
+.ds-facts { display:grid; grid-template-columns:repeat(4, auto); justify-content:start; gap:4px 18px; margin:0 0 10px; }
+.ds-facts dt { font-size:11px; color:var(--dim); }
+.ds-facts dd { margin:0; font-size:13px; font-variant-numeric:tabular-nums; }
+.ds-classes { display:flex; flex-wrap:wrap; gap:4px 10px; margin:0 0 8px; font-size:12px; }
+.ds-classes span { display:inline-flex; align-items:center; gap:5px; }
+.ds-classes .more { color:var(--dim); }
+.sw { display:inline-block; width:8px; height:8px; border-radius:2px; }
+.sw.k0 { background:var(--k0); } .sw.k1 { background:var(--k1); } .sw.k2 { background:var(--k2); }
+.sw.k3 { background:var(--k3); } .sw.k4 { background:var(--k4); }
+.ds-problem { margin:0 0 6px; font-size:13px; line-height:1.5; color:var(--fg); }
+.ds-problem b { color:var(--bad); }
+.ds-raw summary { cursor:pointer; font-size:12px; color:var(--dim); }
+.ds-raw pre { white-space:pre-wrap; font-size:11px; max-height:160px; overflow:auto; }
+</style>
 {% endblock %}

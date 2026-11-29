@@ -1,99 +1,150 @@
+{# HTMX polls this fragment, so results, the queue and failures refresh without a page reload. #}
+{% set finished = leaderboard | selectattr('map50_95', 'ne', none) | list %}
+{% set active = runs | selectattr('state.value', 'in', ACTIVE) | list %}
+{% set groups = failure_groups(runs) %}
+{% set cancelled = runs | selectattr('state.value', 'equalto', 'cancelled') | list %}
+
 {% if not runs %}
 <div class="panel"><p class="dim" style="margin:0">
   {% if dataset and dataset.status.value == 'ready' %}
-  No experiments yet. Queue one above to start training on this dataset.
+  No experiments yet. Add one below, or queue the drafted plan above.
   {% else %}
-  No experiments yet. Prepare the dataset before adding experiments.
+  No experiments yet. They can be added once the dataset is ready.
   {% endif %}</p></div>
 {% else %}
-{# HTMX polls this fragment so the queue and leaderboard refresh without a page reload. #}
-<div class="panel">
-  <h2>Run queue
-    {% if health.capacity %}<span class="sub">— {{ health.capacity.free }}/{{ health.capacity.total }} slot(s) free</span>{% endif %}
-  </h2>
-  {% if health.capacity and health.capacity.foreign_usage %}
-    <p class="note">⚠ {{ health.capacity.foreign_usage }}</p>
-  {% endif %}
-  <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable experiment table">
-  <table>
-    <tr><th>#</th><th>Run</th><th>Model</th><th>State</th><th>Progress</th><th></th></tr>
-    {% for r in runs %}
-    {% set total = r.config.get('train_args', {}).get('epochs', 0) %}
-    {% set row = leaderboard | selectattr('run_id', 'equalto', r.id) | first %}
-    <tr>
-      <td>{{ r.id }}</td>
-      <td><a href="/runs/{{ r.id }}/view">{{ r.name }}</a></td>
-      <td class="dim">{{ r.model }}</td>
-      <td>
-        <span class="badge s-{{ r.state.value }}">{{ r.state.value }}</span>
-        {% if r.state.value == 'queued' and row and row.queue_position is not none %}
-          <span class="dim sm">#{{ row.queue_position }} in queue</span>
-        {% endif %}
-      </td>
-      <td style="min-width:150px">
-        {% if total %}
-          <div class="bar"><i style="width:{{ (100 * r.epochs_done / total)|round(1) }}%"></i></div>
-          <span class="dim sm">{{ r.epochs_done }}/{{ total }} epochs</span>
-        {% else %}<span class="dim">—</span>{% endif %}
-      </td>
-      <td>
-        {% if r.state.value in ('queued','submitted','running') %}
-        <button class="ghost danger" hx-post="/runs/{{ r.id }}/cancel" hx-target="closest tr" hx-swap="none">Cancel</button>
-        {% endif %}
-      </td>
-    </tr>
-    {% if r.error %}
-    {% set row2 = leaderboard | selectattr('run_id', 'equalto', r.id) | first %}
-    <tr><td colspan="6">
-      <div class="err">
-        {% if row2 and row2.failure %}<b>{{ row2.failure }}</b> · <a href="/runs/{{ r.id }}/view">details</a>
-        {% else %}{{ r.error.splitlines()[0] }}{% endif %}
-      </div>
-    </td></tr>
-    {% endif %}
-    {% endfor %}
-  </table>
-  </div>
-</div>
 
-<div class="panel">
-  <h2>Leaderboard <span class="sub">— ranked by mAP50-95; cost columns show what the accuracy cost</span></h2>
-  <div style="overflow-x:auto">
-  <table>
-    <tr>
-      <th>Run</th><th>Model</th><th>State</th>
+{% if finished %}
+<section class="panel results" aria-labelledby="results-title">
+  <h2 id="results-title">Results</h2>
+  {% set chart = tradeoff_chart(finished) %}
+  {% set top = finished[0] %}
+  <p class="results-lead">
+    <a href="/runs/{{ top.run_id }}/view"><b>{{ top.name }}</b></a> is most accurate at
+    <b class="num-t">{{ '%.4f'|format(top.map50_95) }}</b> mAP50-95{% if top.gflops %} for {{ top.gflops }} GFLOPs{% endif %}.
+    {% set best_eff = finished | selectattr('map_per_gflop') | sort(attribute='map_per_gflop', reverse=true) | first %}
+    {% if best_eff and best_eff.run_id != top.run_id %}
+    <a href="/runs/{{ best_eff.run_id }}/view"><b>{{ best_eff.name }}</b></a> gets
+    <b class="num-t">{{ '%.4f'|format(best_eff.map50_95) }}</b> for {{ best_eff.gflops }} GFLOPs, the most accuracy per unit of compute.
+    {% endif %}
+  </p>
+  {% if chart %}
+  <figure class="tradeoff">
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
+         aria-label="mAP50-95 against GFLOPs for {{ finished | length }} finished runs">
+      {% for t in chart.y_ticks %}
+      <line class="grid" x1="{{ chart.plot.l }}" x2="{{ chart.plot.r }}" y1="{{ t.y }}" y2="{{ t.y }}"/>
+      <text class="tick" x="{{ chart.plot.l - 8 }}" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>
+      {% endfor %}
+      {% for t in chart.x_ticks %}
+      <text class="tick" x="{{ t.x }}" y="{{ chart.plot.b + 18 }}" text-anchor="middle">{{ t.label }}</text>
+      {% endfor %}
+      <text class="axis" x="{{ chart.plot.r }}" y="{{ chart.height - 2 }}" text-anchor="end">GFLOPs per image (log scale)</text>
+      <text class="axis" x="{{ chart.plot.l }}" y="{{ chart.plot.t - 4 }}">mAP50-95</text>
+      <polyline class="front" points="{{ chart.frontier }}"/>
+      {% for p in chart.points %}
+      <a href="/runs/{{ p.run_id }}/view">
+        <circle class="pt{% if p.front %} on-front{% endif %}" cx="{{ p.x }}" cy="{{ p.y }}" r="{{ 6 if p.front else 4.5 }}">
+          <title>{{ p.name }}: {{ '%.4f'|format(p.map) }} mAP50-95, {{ p.gflops }} GFLOPs</title>
+        </circle>
+      </a>
+      {% endfor %}
+      {% for l in chart.labels %}
+      <text class="pt-label" x="{{ l.x + 9 }}" y="{{ l.y - 8 }}">{{ l.name }}</text>
+      {% endfor %}
+    </svg>
+    <figcaption class="dim sm">Each dot is a finished run. The line joins runs that no other run beats on both
+      accuracy and compute; anything below it costs more for less.</figcaption>
+  </figure>
+  {% endif %}
+
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Leaderboard">
+  <table class="board">
+    <thead><tr>
+      <th>Run</th><th>Model</th>
       <th class="num">mAP50-95</th><th class="num">mAP50</th>
       <th class="num">P</th><th class="num">R</th>
-      <th class="num">Params</th><th class="num">GFLOPs</th>
-      <th class="num" title="mAP50-95 per GFLOP — accuracy per unit of compute">mAP/GFLOP</th>
+      <th class="num">GFLOPs</th>
+      <th class="num" title="mAP50-95 per GFLOP: accuracy per unit of compute">mAP/GFLOP</th>
       <th class="num" title="Epochs trained after the best one">Past best</th>
-      <th class="num">Min</th>
-    </tr>
-    {% for row in leaderboard %}
+      <th class="num">Minutes</th>
+    </tr></thead>
+    <tbody>
+    {% set best_map = finished[0].map50_95 or 1 %}
+    {% for row in finished %}
     <tr>
-      <td><a href="/runs/{{ row.run_id }}/view">{{ row.name }}</a></td>
-      <td class="dim">{{ row.model }}</td>
-      <td><span class="badge s-{{ row.state }}">{{ row.state }}</span></td>
-      <td class="num"><b>{{ '%.4f'|format(row.map50_95) if row.map50_95 is not none else '—' }}</b></td>
-      <td class="num">{{ '%.4f'|format(row.map50) if row.map50 is not none else '—' }}</td>
-      <td class="num">{{ '%.3f'|format(row.precision) if row.precision is not none else '—' }}</td>
-      <td class="num">{{ '%.3f'|format(row.recall) if row.recall is not none else '—' }}</td>
-      <td class="num">{{ '{:,}'.format(row.params) if row.params else '—' }}</td>
-      <td class="num">{{ row.gflops if row.gflops is not none else '—' }}</td>
-      <td class="num">{{ '%.4f'|format(row.map_per_gflop) if row.map_per_gflop is not none else '—' }}</td>
-      <td class="num">{{ row.epochs_past_best if row.epochs_past_best is not none else '—' }}</td>
-      <td class="num">{{ row.minutes if row.minutes is not none else '—' }}</td>
+      <td data-label="Run"><a href="/runs/{{ row.run_id }}/view">{{ row.name }}</a></td>
+      <td data-label="Model" class="opt dim">{{ row.model }}</td>
+      <td data-label="mAP50-95" class="num map-cell">
+        <span class="map-bar" style="--w: {{ (100 * row.map50_95 / best_map) | round(1) }}"></span>
+        <b>{{ '%.4f'|format(row.map50_95) }}</b></td>
+      <td data-label="mAP50" class="opt num">{{ '%.4f'|format(row.map50) if row.map50 is not none else '—' }}</td>
+      <td data-label="Precision" class="opt num">{{ '%.3f'|format(row.precision) if row.precision is not none else '—' }}</td>
+      <td data-label="Recall" class="opt num">{{ '%.3f'|format(row.recall) if row.recall is not none else '—' }}</td>
+      <td data-label="GFLOPs" class="num">{{ row.gflops if row.gflops is not none else '—' }}</td>
+      <td data-label="mAP/GFLOP" class="opt num">{{ '%.4f'|format(row.map_per_gflop) if row.map_per_gflop is not none else '—' }}</td>
+      <td data-label="Past best" class="opt num">{{ row.epochs_past_best if row.epochs_past_best is not none else '—' }}</td>
+      <td data-label="Minutes" class="num">{{ row.minutes if row.minutes is not none else '—' }}</td>
     </tr>
     {% endfor %}
+    </tbody>
   </table>
   </div>
-  {% set best_eff = leaderboard | selectattr('map_per_gflop') | sort(attribute='map_per_gflop', reverse=true) | first %}
-  {% set best_abs = leaderboard | selectattr('map50_95') | first %}
-  {% if best_eff and best_abs and best_eff.run_id != best_abs.run_id %}
-    <p class="note" style="color:var(--dim)">
-      Best accuracy is <b>{{ best_abs.name }}</b> ({{ '%.4f'|format(best_abs.map50_95) }});
-      best accuracy per GFLOP is <b>{{ best_eff.name }}</b>. On one GPU slice the cheaper model may be the better choice.
-    </p>
+</section>
+{% endif %}
+
+{% if active %}
+<section class="panel" aria-labelledby="active-title">
+  <h2 id="active-title">In progress <span class="sub">
+    {% if health.capacity %}{{ 'GPU free' if health.capacity.free else 'GPU busy' }}{% endif %}</span></h2>
+  {% if health.capacity and health.capacity.foreign_usage %}
+    <p class="note">{{ health.capacity.foreign_usage }}</p>
   {% endif %}
-</div>
+  <ul class="active-list">
+    {% for r in active %}
+    {% set total = r.config.get('train_args', {}).get('epochs', 0) %}
+    {% set row = leaderboard | selectattr('run_id', 'equalto', r.id) | first %}
+    <li>
+      <a href="/runs/{{ r.id }}/view" class="active-name">{{ r.name }}</a>
+      <span class="state t-{{ run_tone(r.state) }}">{{ run_word(r.state) }}{% if r.state.value == 'queued' and row and row.queue_position is not none %}, #{{ row.queue_position }} in line{% endif %}</span>
+      {% if total %}
+      <span class="active-progress">
+        <span class="bar"><i style="width:{{ (100 * r.epochs_done / total)|round(1) }}%"></i></span>
+        <span class="dim sm">{{ r.epochs_done }} of {{ total }} epochs</span>
+      </span>
+      {% endif %}
+      <button class="ghost danger sm-btn" hx-post="/runs/{{ r.id }}/cancel" hx-swap="none"
+              hx-confirm="Cancel {{ r.name }}? It stops and can't be resumed.">Cancel</button>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if groups %}
+<section class="panel failures" aria-labelledby="failed-title">
+  <h2 id="failed-title">Didn't finish</h2>
+  {% for g in groups %}
+  <div class="fail-group">
+    <div class="fail-text">
+      <p class="fail-why"><b>{{ g.runs | length }} run{{ '' if g.runs | length == 1 else 's' }}:</b> {{ g.message }}.</p>
+      {% if g.hint %}<p class="dim sm fail-hint">{{ g.hint }}</p>{% endif %}
+      <p class="fail-runs sm">{% for r in g.runs %}<a href="/runs/{{ r.id }}/view">{{ r.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    </div>
+    {% if g.kind != 'cancelled' %}
+    <form method="post" action="/ui/studies/{{ study.id }}/retry" class="fail-retry">
+      <input type="hidden" name="run_ids" value="{{ g.runs | map(attribute='id') | join(',') }}">
+      <button type="submit" class="ghost">Retry {{ 'this run' if g.runs | length == 1 else 'these ' ~ (g.runs | length) }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if cancelled %}
+<details class="panel cancelled-list">
+  <summary>{{ cancelled | length }} cancelled run{{ '' if cancelled | length == 1 else 's' }}</summary>
+  <p class="sm">{% for r in cancelled %}<a href="/runs/{{ r.id }}/view">{{ r.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+</details>
+{% endif %}
 {% endif %}
