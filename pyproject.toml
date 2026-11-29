@@ -22,7 +22,7 @@ dependencies = [
 automl = "automl.cli:main"
 
 [project.optional-dependencies]
-fetchers = ["gdown>=5.2", "roboflow>=1.1", "huggingface-hub>=0.26"]
+fetchers = ["gdown>=5.2", "roboflow>=1.1", "huggingface-hub>=0.26", "pyarrow>=17", "pillow>=10"]
 # v2 assistant. LiteLLM so the provider is one env var, not a code change.
 llm = ["litellm>=1.55", "tokenizers>=0.21"]
 dev = ["pytest>=8.3", "pytest-asyncio>=0.24", "ruff>=0.8"]

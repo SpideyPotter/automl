@@ -277,5 +277,7 @@ def prepare(root: Path, format: str = "auto") -> ValidationResult:
     return result
 
 
-for _adapter in (YoloAdapter(), CocoAdapter(), VocAdapter()):
+from automl.datasets.adapters.hf_parquet import HfParquetAdapter
+
+for _adapter in (YoloAdapter(), CocoAdapter(), VocAdapter(), HfParquetAdapter()):
     register(_adapter)

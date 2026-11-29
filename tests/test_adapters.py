@@ -12,7 +12,7 @@ def test_yolo_adapter(dataset_factory):
     result = prepare(root)
     assert result.root == root.resolve()
     assert result.stats["adapter"]["source_format"] == "yolo"
-    assert available_formats() == ("yolo", "coco", "voc")
+    assert available_formats() == ("yolo", "coco", "voc", "hf-parquet")
 
 
 def coco(root, *, bad_box=False):

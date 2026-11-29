@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Find a dataset · AutoMl{% endblock %}
+{% block body %}
+<div class="breadcrumb"><a href="/">← Studies</a></div>
+<div style="max-width:760px">
+  <h1 class="page-title">Start from a goal</h1>
+  <p class="page-description" style="margin-bottom:24px">
+    Say what the model should find. AutoMl searches Hugging Face and Roboflow Universe for
+    object detection datasets. You pick one, and once it downloads, an experiment plan is drafted
+    for you to review. Nothing trains until you queue it.
+  </p>
+  {% include "_goal_box.html" %}
+
+  {% if error %}<div class="err" style="margin-top:16px">{{ error }}</div>{% endif %}
+
+  {% if result %}
+  <section class="find-results" aria-label="Matching datasets">
+    <p class="dim sm" style="margin:24px 0 4px">
+      Searched for {% for q in result.queries %}<strong>{{ q }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}
+      {% if result.wanted_classes %}· looking for {{ result.wanted_classes | join(', ') }}{% endif %}
+      · ranked by {{ 'the assistant' if result.ranked_by == 'llm' else 'class match and size' }}
+    </p>
+    {% for note in result.notes %}<p class="dim sm" style="margin:0">{{ note }}</p>{% endfor %}
+
+    {% for c in result.candidates %}
+    <article class="candidate{% if not c.supported %} unsupported{% endif %}">
+      <div class="candidate-main">
+        <h2><a href="{{ c.page_url }}" target="_blank" rel="noopener noreferrer">{{ c.title }}</a></h2>
+        <p class="dim sm candidate-meta">
+          {{ 'Roboflow' if c.source == 'roboflow' else 'Hugging Face' }}
+          · {% if c.images %}{{ '{:,}'.format(c.images) }}{% if c.source == 'huggingface' %}+{% endif %} images{% else %}size unknown{% endif %}
+          · {{ c.license or 'no license given' }}
+          · {{ c.format }}
+        </p>
+        {% if c.classes %}
+        <p class="candidate-classes">
+          {% for name in c.classes[:12] %}<span class="tag">{{ name }}</span>{% endfor %}
+          {% if c.classes | length > 12 %}<span class="dim sm">+{{ c.classes | length - 12 }} more</span>{% endif %}
+        </p>
+        {% endif %}
+        {% if c.description %}<p class="dim sm" style="margin:0 0 6px">{{ c.description | truncate(160) }}</p>{% endif %}
+        {% if c.why %}<p class="candidate-why">{{ c.why }}</p>{% endif %}
+        {% if not c.supported %}<p class="dim sm">AutoMl can't read this one ({{ c.format }}).</p>{% endif %}
+      </div>
+      {% if c.supported %}
+      <form method="post" action="/ui/studies/from-goal" class="candidate-pick">
+        <input type="hidden" name="goal" value="{{ result.goal }}">
+        <input type="hidden" name="url" value="{{ c.url }}">
+        <input type="hidden" name="title" value="{{ c.title }}">
+        <input type="hidden" name="source" value="{{ c.source }}">
+        <input type="hidden" name="license" value="{{ c.license or '' }}">
+        <input type="hidden" name="images" value="{{ c.images or '' }}">
+        <input type="hidden" name="classes" value="{{ c.classes | join('\n') }}">
+        <button type="submit">Use this dataset</button>
+      </form>
+      {% endif %}
+    </article>
+    {% else %}
+    <div class="empty-state"><h2>No datasets matched</h2>
+      <p>Try naming the objects differently, e.g. "hard hat" instead of "safety gear".</p></div>
+    {% endfor %}
+    {% if result.candidates %}
+    <p class="dim sm" style="margin-top:16px">Check the license before you use a dataset for anything
+      commercial. You can always paste your own link on the <a href="/studies/new">New study</a> page.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+<style>
+.candidate { display:flex; gap:24px; align-items:flex-start; justify-content:space-between;
+  padding:20px 0; border-top:1px solid var(--line); }
+.candidate h2 { font-size:15px; margin:0 0 4px; }
+.candidate-main { min-width:0; }
+.candidate-meta { margin:0 0 8px; }
+.candidate-classes { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px; }
+.candidate .tag { font-size:12px; padding:1px 8px; border-radius:3px; background:var(--panel2); }
+.candidate-why { margin:0; font-size:13px; }
+.candidate.unsupported { opacity:.6; }
+.candidate-pick { flex-shrink:0; margin:0; }
+@media (max-width:640px) { .candidate { flex-direction:column; gap:12px; } }
+</style>
+<script>
+document.addEventListener('submit', function(event) {
+  const button = event.target.querySelector('button[type="submit"]');
+  if (!button) return;
+  if (button.disabled) { event.preventDefault(); return; }
+  button.disabled = true;
+  button.textContent = event.target.matches('.goal-box') ? 'Searching…' : 'Creating study…';
+});
+</script>
+{% endblock %}

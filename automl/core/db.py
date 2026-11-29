@@ -207,6 +207,41 @@ class ApiToken(SQLModel, table=True):
     expires_at: datetime
 
 
+
+class GoalStatus(str, enum.Enum):
+    waiting_for_dataset = "waiting_for_dataset"
+    planning = "planning"
+    ready = "ready"        # plan proposed, waiting for a person to queue it
+    queued = "queued"      # plan's experiments are in the queue
+    failed = "failed"
+
+
+class StudyGoal(SQLModel, JSONMixin, table=True):
+    """What a study was created for, and the experiment plan drafted for it.
+
+    Its own table (not columns on Study) because there are no migrations:
+    create_all adds new tables to an existing database but never new columns.
+    """
+
+    study_id: int = Field(foreign_key="study.id", primary_key=True)
+    goal: str = Field(sa_column=Column(Text))
+    candidate_json: str | None = Field(default=None, sa_column=Column(Text))
+    status: GoalStatus = GoalStatus.waiting_for_dataset
+    auto_queue: bool = False
+    plan_json: str | None = Field(default=None, sa_column=Column(Text))
+    error: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    @property
+    def plan(self) -> dict[str, Any] | None:
+        return self.loads(self.plan_json) if self.plan_json else None
+
+    @property
+    def candidate(self) -> dict[str, Any] | None:
+        return self.loads(self.candidate_json) if self.candidate_json else None
+
+
 _engine = None
 
 

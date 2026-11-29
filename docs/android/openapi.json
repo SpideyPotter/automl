@@ -1,2441 +1,2391 @@
 {
-    "openapi": "3.1.0",
-    "info": {
-        "title": "AutoMl",
-        "version": "0.1.0"
-    },
-    "paths": {
-        "/healthz": {
-            "get": {
-                "summary": "Healthz",
-                "operationId": "healthz_healthz_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AutoMl",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Healthz",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
             }
-        },
-        "/admin/setup": {
-            "post": {
-                "summary": "Admin Setup",
-                "description": "Run the one-time in-pod dependency install. Safe to call repeatedly.",
-                "operationId": "admin_setup_admin_setup_post",
-                "parameters": [
-                    {
-                        "name": "force",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "boolean",
-                            "default": false,
-                            "title": "Force"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/auth/token": {
-            "post": {
-                "summary": "Create Token",
-                "description": "Exchange a username and password for a bearer token (shown once).",
-                "operationId": "create_token_auth_token_post",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/SignIn"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/auth/me": {
-            "get": {
-                "summary": "Who Am I",
-                "operationId": "who_am_i_auth_me_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/auth/logout": {
-            "post": {
-                "summary": "Sign Out",
-                "description": "Revoke the token this request used.",
-                "operationId": "sign_out_auth_logout_post",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/login": {
-            "get": {
-                "summary": "Login Page",
-                "operationId": "login_page_login_get",
-                "parameters": [
-                    {
-                        "name": "next",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "default": "/",
-                            "title": "Next"
-                        }
-                    },
-                    {
-                        "name": "error",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "anyOf": [
-                                {
-                                    "type": "string"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "title": "Error"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/ui/login": {
-            "post": {
-                "summary": "Ui Login",
-                "operationId": "ui_login_ui_login_post",
-                "requestBody": {
-                    "content": {
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/Body_ui_login_ui_login_post"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/ui/logout": {
-            "post": {
-                "summary": "Ui Logout",
-                "operationId": "ui_logout_ui_logout_post",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/": {
-            "get": {
-                "summary": "Studies Page",
-                "description": "Landing page: pick a study, or create one.",
-                "operationId": "studies_page__get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/monitoring": {
-            "get": {
-                "summary": "Monitoring Page",
-                "operationId": "monitoring_page_monitoring_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/new": {
-            "get": {
-                "summary": "New Study Page",
-                "operationId": "new_study_page_studies_new_get",
-                "parameters": [
-                    {
-                        "name": "error",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "anyOf": [
-                                {
-                                    "type": "string"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "title": "Error"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/datasets/view": {
-            "get": {
-                "summary": "Datasets Page",
-                "operationId": "datasets_page_datasets_view_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/datasets": {
-            "get": {
-                "summary": "List Datasets",
-                "operationId": "list_datasets_datasets_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
-            },
-            "post": {
-                "summary": "Create Dataset",
-                "operationId": "create_dataset_datasets_post",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/DatasetCreate"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/datasets/{dataset_id}": {
-            "get": {
-                "summary": "Get Dataset",
-                "operationId": "get_dataset_datasets__dataset_id__get",
-                "parameters": [
-                    {
-                        "name": "dataset_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Dataset Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies": {
-            "get": {
-                "summary": "List Studies",
-                "operationId": "list_studies_studies_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
-            },
-            "post": {
-                "summary": "Create Study",
-                "operationId": "create_study_studies_post",
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/StudyCreate"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}": {
-            "get": {
-                "summary": "Get Study",
-                "operationId": "get_study_studies__study_id__get",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/experiments": {
-            "post": {
-                "summary": "Add Experiments",
-                "description": "Queue more experiments against a study's existing dataset.",
-                "operationId": "add_experiments_studies__study_id__experiments_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ExperimentCreate"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/experiment-plan": {
-            "post": {
-                "summary": "Prepare Experiments",
-                "description": "Prepare a plan for review before submitting it to the experiment queue.",
-                "operationId": "prepare_experiments_studies__study_id__experiment_plan_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PlanRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ExperimentPlan"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/leaderboard": {
-            "get": {
-                "summary": "Get Leaderboard",
-                "operationId": "get_leaderboard_studies__study_id__leaderboard_get",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/report": {
-            "get": {
-                "summary": "Get Report",
-                "description": "Deterministic study report: every number comes from the database.",
-                "operationId": "get_report_studies__study_id__report_get",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/assistant/status": {
-            "get": {
-                "summary": "Assistant Status",
-                "description": "Whether the v2 assistant can run, and why not if it cannot.",
-                "operationId": "assistant_status_assistant_status_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/assistant/models": {
-            "get": {
-                "summary": "Assistant Models",
-                "description": "Models the configured key can actually use, from the provider itself.",
-                "operationId": "assistant_models_assistant_models_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/chat": {
-            "post": {
-                "summary": "Study Chat",
-                "description": "Ask about one study. Numbers come from tools; the reply lists which.",
-                "operationId": "study_chat_studies__study_id__chat_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ChatRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/compare": {
-            "get": {
-                "summary": "Compare",
-                "description": "Metric deltas, the argument diff, and per-class movement between two runs.",
-                "operationId": "compare_studies__study_id__compare_get",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    },
-                    {
-                        "name": "a",
-                        "in": "query",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "A"
-                        }
-                    },
-                    {
-                        "name": "b",
-                        "in": "query",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "B"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/convergence": {
-            "get": {
-                "summary": "Run Convergence",
-                "operationId": "run_convergence_runs__run_id__convergence_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/cancel": {
-            "post": {
-                "summary": "Cancel Study",
-                "operationId": "cancel_study_studies__study_id__cancel_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}": {
-            "get": {
-                "summary": "Get Run",
-                "operationId": "get_run_runs__run_id__get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/artifacts": {
-            "get": {
-                "summary": "List Run Artifacts",
-                "operationId": "list_run_artifacts_runs__run_id__artifacts_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/artifact": {
-            "get": {
-                "summary": "Get Run Artifact",
-                "description": "Serve a plot or image grid Ultralytics already wrote for this run.",
-                "operationId": "get_run_artifact_runs__run_id__artifact_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    },
-                    {
-                        "name": "path",
-                        "in": "query",
-                        "required": true,
-                        "schema": {
-                            "type": "string",
-                            "title": "Path"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/weights": {
-            "get": {
-                "summary": "Download Weights",
-                "operationId": "download_weights_runs__run_id__weights_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/cancel": {
-            "post": {
-                "summary": "Cancel Run",
-                "operationId": "cancel_run_runs__run_id__cancel_post",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/logs": {
-            "get": {
-                "summary": "Get Logs",
-                "operationId": "get_logs_runs__run_id__logs_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    },
-                    {
-                        "name": "tail",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "type": "integer",
-                            "default": 500,
-                            "title": "Tail"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/events": {
-            "get": {
-                "summary": "Get Events",
-                "description": "Full metric history, for a page load before the SSE stream attaches.",
-                "operationId": "get_events_runs__run_id__events_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/logs/stream": {
-            "get": {
-                "summary": "Stream Logs",
-                "operationId": "stream_logs_runs__run_id__logs_stream_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/metrics/stream": {
-            "get": {
-                "summary": "Stream Metrics",
-                "operationId": "stream_metrics_runs__run_id__metrics_stream_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/ui/studies": {
-            "post": {
-                "summary": "Ui Create Study",
-                "description": "Create an empty study. Experiments are added from the study page.",
-                "operationId": "ui_create_study_ui_studies_post",
-                "requestBody": {
-                    "content": {
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/Body_ui_create_study_ui_studies_post"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/training/models": {
-            "get": {
-                "summary": "Training Models",
-                "description": "Capabilities without importing GPU libraries in the control plane.",
-                "operationId": "training_models_training_models_get",
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/ui/studies/{study_id}/experiments": {
-            "post": {
-                "summary": "Ui Add Experiments",
-                "description": "Form handler. `models` is comma or newline separated; one experiment each.\n\nBlank advanced fields are omitted entirely rather than sent as defaults, so\nUltralytics' own defaults apply and the resolved args stay honest.",
-                "operationId": "ui_add_experiments_ui_studies__study_id__experiments_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/Body_ui_add_experiments_ui_studies__study_id__experiments_post"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/report/view": {
-            "get": {
-                "summary": "Report View",
-                "operationId": "report_view_studies__study_id__report_view_get",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/adapters": {
-            "post": {
-                "summary": "Request Adapter",
-                "description": "Ask the coding agent for a model that is not in the catalog.",
-                "operationId": "request_adapter_studies__study_id__adapters_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/AdapterRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "202": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "get": {
-                "summary": "List Study Adapters",
-                "description": "The generated models requested in one study, newest first, without code.",
-                "operationId": "list_study_adapters_studies__study_id__adapters_get",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/adapters/{adapter_id}": {
-            "get": {
-                "summary": "Get Adapter",
-                "operationId": "get_adapter_adapters__adapter_id__get",
-                "parameters": [
-                    {
-                        "name": "adapter_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Adapter Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/adapters/{adapter_id}/approve": {
-            "post": {
-                "summary": "Approve Adapter",
-                "description": "Register a smoke-tested adapter so experiments can use its model.",
-                "operationId": "approve_adapter_adapters__adapter_id__approve_post",
-                "parameters": [
-                    {
-                        "name": "adapter_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Adapter Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/adapters/{adapter_id}/reject": {
-            "post": {
-                "summary": "Reject Adapter",
-                "operationId": "reject_adapter_adapters__adapter_id__reject_post",
-                "parameters": [
-                    {
-                        "name": "adapter_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Adapter Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/ui/studies/{study_id}/adapters": {
-            "post": {
-                "summary": "Ui Request Adapter",
-                "operationId": "ui_request_adapter_ui_studies__study_id__adapters_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/Body_ui_request_adapter_ui_studies__study_id__adapters_post"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/ui/adapters/{adapter_id}/{decision}": {
-            "post": {
-                "summary": "Ui Decide Adapter",
-                "operationId": "ui_decide_adapter_ui_adapters__adapter_id___decision__post",
-                "parameters": [
-                    {
-                        "name": "adapter_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Adapter Id"
-                        }
-                    },
-                    {
-                        "name": "decision",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "string",
-                            "title": "Decision"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/view": {
-            "get": {
-                "summary": "Study View",
-                "operationId": "study_view_studies__study_id__view_get",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    },
-                    {
-                        "name": "error",
-                        "in": "query",
-                        "required": false,
-                        "schema": {
-                            "anyOf": [
-                                {
-                                    "type": "string"
-                                },
-                                {
-                                    "type": "null"
-                                }
-                            ],
-                            "title": "Error"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/queue": {
-            "get": {
-                "summary": "Study Queue Fragment",
-                "description": "HTMX polls this fragment, so the queue and leaderboard refresh without JS.",
-                "operationId": "study_queue_fragment_studies__study_id__queue_get",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/runs/{run_id}/view": {
-            "get": {
-                "summary": "Run View",
-                "operationId": "run_view_runs__run_id__view_get",
-                "parameters": [
-                    {
-                        "name": "run_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Run Id"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "text/html": {
-                                "schema": {
-                                    "type": "string"
-                                }
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/studies/{study_id}/repair-dataset": {
-            "post": {
-                "summary": "Repair Dataset",
-                "operationId": "repair_dataset_studies__study_id__repair_dataset_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/DatasetRepair"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/ui/studies/{study_id}/repair-dataset": {
-            "post": {
-                "summary": "Ui Repair Dataset",
-                "operationId": "ui_repair_dataset_ui_studies__study_id__repair_dataset_post",
-                "parameters": [
-                    {
-                        "name": "study_id",
-                        "in": "path",
-                        "required": true,
-                        "schema": {
-                            "type": "integer",
-                            "title": "Study Id"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/Body_ui_repair_dataset_ui_studies__study_id__repair_dataset_post"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Successful Response",
-                        "content": {
-                            "application/json": {
-                                "schema": {}
-                            }
-                        }
-                    },
-                    "422": {
-                        "description": "Validation Error",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HTTPValidationError"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+          }
         }
+      }
     },
-    "components": {
-        "schemas": {
-            "AdapterRequest": {
-                "properties": {
-                    "model": {
-                        "type": "string",
-                        "maxLength": 64,
-                        "minLength": 3,
-                        "title": "Model",
-                        "description": "new model id, e.g. ssdlite320_mobilenet_v3_large"
-                    },
-                    "description": {
-                        "type": "string",
-                        "maxLength": 2000,
-                        "minLength": 1,
-                        "title": "Description"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "model",
-                    "description"
-                ],
-                "title": "AdapterRequest",
-                "description": "Ask the coding agent to write a builder for a model not in the catalog."
-            },
-            "Body_ui_add_experiments_ui_studies__study_id__experiments_post": {
-                "properties": {
-                    "models": {
-                        "type": "string",
-                        "title": "Models"
-                    },
-                    "epochs": {
-                        "type": "integer",
-                        "title": "Epochs",
-                        "default": 50
-                    },
-                    "imgsz": {
-                        "type": "integer",
-                        "title": "Imgsz",
-                        "default": 640
-                    },
-                    "pretrained": {
-                        "type": "string",
-                        "title": "Pretrained",
-                        "default": "on"
-                    },
-                    "batch": {
-                        "type": "string",
-                        "title": "Batch",
-                        "default": ""
-                    },
-                    "optimizer": {
-                        "type": "string",
-                        "title": "Optimizer",
-                        "default": ""
-                    },
-                    "lr0": {
-                        "type": "string",
-                        "title": "Lr0",
-                        "default": ""
-                    },
-                    "patience": {
-                        "type": "string",
-                        "title": "Patience",
-                        "default": ""
-                    },
-                    "seed": {
-                        "type": "string",
-                        "title": "Seed",
-                        "default": ""
-                    },
-                    "mosaic": {
-                        "type": "string",
-                        "title": "Mosaic",
-                        "default": ""
-                    },
-                    "mixup": {
-                        "type": "string",
-                        "title": "Mixup",
-                        "default": ""
-                    },
-                    "cos_lr": {
-                        "type": "string",
-                        "title": "Cos Lr",
-                        "default": ""
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "models"
-                ],
-                "title": "Body_ui_add_experiments_ui_studies__study_id__experiments_post"
-            },
-            "Body_ui_create_study_ui_studies_post": {
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "title": "Name"
-                    },
-                    "dataset_url": {
-                        "type": "string",
-                        "title": "Dataset Url",
-                        "default": ""
-                    },
-                    "dataset_id": {
-                        "type": "string",
-                        "title": "Dataset Id",
-                        "default": ""
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "name"
-                ],
-                "title": "Body_ui_create_study_ui_studies_post"
-            },
-            "Body_ui_login_ui_login_post": {
-                "properties": {
-                    "username": {
-                        "type": "string",
-                        "title": "Username"
-                    },
-                    "password": {
-                        "type": "string",
-                        "title": "Password"
-                    },
-                    "next": {
-                        "type": "string",
-                        "title": "Next",
-                        "default": "/"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "username",
-                    "password"
-                ],
-                "title": "Body_ui_login_ui_login_post"
-            },
-            "Body_ui_repair_dataset_ui_studies__study_id__repair_dataset_post": {
-                "properties": {
-                    "strategy": {
-                        "type": "string",
-                        "title": "Strategy"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "strategy"
-                ],
-                "title": "Body_ui_repair_dataset_ui_studies__study_id__repair_dataset_post"
-            },
-            "Body_ui_request_adapter_ui_studies__study_id__adapters_post": {
-                "properties": {
-                    "model": {
-                        "type": "string",
-                        "title": "Model"
-                    },
-                    "description": {
-                        "type": "string",
-                        "title": "Description"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "model",
-                    "description"
-                ],
-                "title": "Body_ui_request_adapter_ui_studies__study_id__adapters_post"
-            },
-            "ChatRequest": {
-                "properties": {
-                    "question": {
-                        "type": "string",
-                        "maxLength": 4000,
-                        "minLength": 1,
-                        "title": "Question"
-                    },
-                    "history": {
-                        "items": {
-                            "$ref": "#/components/schemas/ChatTurn"
-                        },
-                        "type": "array",
-                        "maxItems": 20,
-                        "title": "History"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "question"
-                ],
-                "title": "ChatRequest"
-            },
-            "ChatTurn": {
-                "properties": {
-                    "role": {
-                        "type": "string",
-                        "enum": [
-                            "user",
-                            "assistant"
-                        ],
-                        "title": "Role"
-                    },
-                    "content": {
-                        "type": "string",
-                        "maxLength": 4000,
-                        "minLength": 1,
-                        "title": "Content"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "role",
-                    "content"
-                ],
-                "title": "ChatTurn"
-            },
-            "DatasetCreate": {
-                "properties": {
-                    "url": {
-                        "type": "string",
-                        "title": "Url"
-                    },
-                    "source": {
-                        "type": "string",
-                        "enum": [
-                            "auto",
-                            "http",
-                            "roboflow",
-                            "huggingface",
-                            "gdrive"
-                        ],
-                        "title": "Source",
-                        "default": "auto"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "url"
-                ],
-                "title": "DatasetCreate"
-            },
-            "DatasetRepair": {
-                "properties": {
-                    "strategy": {
-                        "type": "string",
-                        "enum": [
-                            "split_train",
-                            "use_test"
-                        ],
-                        "title": "Strategy"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "strategy"
-                ],
-                "title": "DatasetRepair"
-            },
-            "ExperimentCreate": {
-                "properties": {
-                    "models": {
-                        "items": {
-                            "$ref": "#/components/schemas/ModelConfig"
-                        },
-                        "type": "array",
-                        "minItems": 1,
-                        "title": "Models"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "models"
-                ],
-                "title": "ExperimentCreate",
-                "description": "Add one or more experiments to an existing study."
-            },
-            "ExperimentPlan": {
-                "properties": {
-                    "summary": {
-                        "type": "string",
-                        "title": "Summary"
-                    },
-                    "models": {
-                        "items": {
-                            "$ref": "#/components/schemas/ModelConfig"
-                        },
-                        "type": "array",
-                        "title": "Models"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "summary",
-                    "models"
-                ],
-                "title": "ExperimentPlan"
-            },
-            "HTTPValidationError": {
-                "properties": {
-                    "detail": {
-                        "items": {
-                            "$ref": "#/components/schemas/ValidationError"
-                        },
-                        "type": "array",
-                        "title": "Detail"
-                    }
-                },
-                "type": "object",
-                "title": "HTTPValidationError"
-            },
-            "ModelConfig": {
-                "properties": {
-                    "model": {
-                        "type": "string",
-                        "title": "Model",
-                        "description": "YOLO weights/architecture or a supported Torchvision detection model"
-                    },
-                    "engine": {
-                        "type": "string",
-                        "enum": [
-                            "auto",
-                            "ultralytics",
-                            "torchvision",
-                            "generated"
-                        ],
-                        "title": "Engine",
-                        "default": "auto"
-                    },
-                    "task": {
-                        "type": "string",
-                        "const": "object_detection",
-                        "title": "Task",
-                        "default": "object_detection"
-                    },
-                    "name": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "title": "Name"
-                    },
-                    "pretrained": {
-                        "type": "boolean",
-                        "title": "Pretrained",
-                        "default": true
-                    },
-                    "epochs": {
-                        "type": "integer",
-                        "maximum": 1000.0,
-                        "minimum": 1.0,
-                        "title": "Epochs",
-                        "default": 100
-                    },
-                    "imgsz": {
-                        "type": "integer",
-                        "maximum": 2048.0,
-                        "minimum": 32.0,
-                        "title": "Imgsz",
-                        "default": 640
-                    },
-                    "batch": {
-                        "anyOf": [
-                            {
-                                "type": "integer",
-                                "minimum": 1.0
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "title": "Batch",
-                        "description": "None means profile default by model scale"
-                    },
-                    "args": {
-                        "additionalProperties": true,
-                        "type": "object",
-                        "title": "Args",
-                        "description": "Extra engine-specific training arguments"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "model"
-                ],
-                "title": "ModelConfig",
-                "description": "One run's worth of configuration."
-            },
-            "PlanRequest": {
-                "properties": {
-                    "goal": {
-                        "type": "string",
-                        "maxLength": 2000,
-                        "minLength": 1,
-                        "title": "Goal"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "goal"
-                ],
-                "title": "PlanRequest"
-            },
-            "SignIn": {
-                "properties": {
-                    "username": {
-                        "type": "string",
-                        "maxLength": 64,
-                        "minLength": 1,
-                        "title": "Username"
-                    },
-                    "password": {
-                        "type": "string",
-                        "maxLength": 256,
-                        "minLength": 1,
-                        "title": "Password"
-                    },
-                    "label": {
-                        "anyOf": [
-                            {
-                                "type": "string",
-                                "maxLength": 80
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "title": "Label",
-                        "description": "which device, e.g. 'Pixel 8'"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "username",
-                    "password"
-                ],
-                "title": "SignIn"
-            },
-            "StudyCreate": {
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "title": "Name"
-                    },
-                    "dataset": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/DatasetCreate"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "dataset_id": {
-                        "anyOf": [
-                            {
-                                "type": "integer"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "title": "Dataset Id"
-                    },
-                    "models": {
-                        "items": {
-                            "$ref": "#/components/schemas/ModelConfig"
-                        },
-                        "type": "array",
-                        "title": "Models"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "name"
-                ],
-                "title": "StudyCreate",
-                "description": "A study is a dataset plus the experiments run against it.\n\nmodels may be empty: a study is created first, then experiments are added\nto it one at a time, which is what makes iterating on a dataset cheap."
-            },
-            "ValidationError": {
-                "properties": {
-                    "loc": {
-                        "items": {
-                            "anyOf": [
-                                {
-                                    "type": "string"
-                                },
-                                {
-                                    "type": "integer"
-                                }
-                            ]
-                        },
-                        "type": "array",
-                        "title": "Location"
-                    },
-                    "msg": {
-                        "type": "string",
-                        "title": "Message"
-                    },
-                    "type": {
-                        "type": "string",
-                        "title": "Error Type"
-                    },
-                    "input": {
-                        "title": "Input"
-                    },
-                    "ctx": {
-                        "type": "object",
-                        "title": "Context"
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "loc",
-                    "msg",
-                    "type"
-                ],
-                "title": "ValidationError"
+    "/admin/setup": {
+      "post": {
+        "summary": "Admin Setup",
+        "description": "Run the one-time in-pod dependency install. Safe to call repeatedly.",
+        "operationId": "admin_setup_admin_setup_post",
+        "parameters": [
+          {
+            "name": "force",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Force"
             }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
+      }
+    },
+    "/auth/token": {
+      "post": {
+        "summary": "Create Token",
+        "description": "Exchange a username and password for a bearer token (shown once).",
+        "operationId": "create_token_auth_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Who Am I",
+        "operationId": "who_am_i_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Sign Out",
+        "description": "Revoke the token this request used.",
+        "operationId": "sign_out_auth_logout_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/datasets": {
+      "get": {
+        "summary": "List Datasets",
+        "operationId": "list_datasets_datasets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Dataset",
+        "operationId": "create_dataset_datasets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/datasets/{dataset_id}": {
+      "get": {
+        "summary": "Get Dataset",
+        "operationId": "get_dataset_datasets__dataset_id__get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies": {
+      "get": {
+        "summary": "List Studies",
+        "operationId": "list_studies_studies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Study",
+        "operationId": "create_study_studies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/datasets/search": {
+      "post": {
+        "summary": "Search Datasets",
+        "description": "Find public detection datasets for a goal. Nothing is downloaded.",
+        "operationId": "search_datasets_datasets_search_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/from-goal": {
+      "post": {
+        "summary": "Create Study From Goal",
+        "description": "Create a study on the chosen candidate; an experiment plan follows in the background.",
+        "operationId": "create_study_from_goal_studies_from_goal_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalStudyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/goal": {
+      "get": {
+        "summary": "Get Study Goal",
+        "operationId": "get_study_goal_studies__study_id__goal_get",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/goal/plan": {
+      "post": {
+        "summary": "Replan Study Goal",
+        "operationId": "replan_study_goal_studies__study_id__goal_plan_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/goal/queue": {
+      "post": {
+        "summary": "Queue Study Goal",
+        "operationId": "queue_study_goal_studies__study_id__goal_queue_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}": {
+      "get": {
+        "summary": "Get Study",
+        "operationId": "get_study_studies__study_id__get",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/experiments": {
+      "post": {
+        "summary": "Add Experiments",
+        "description": "Queue more experiments against a study's existing dataset.",
+        "operationId": "add_experiments_studies__study_id__experiments_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/experiment-plan": {
+      "post": {
+        "summary": "Prepare Experiments",
+        "description": "Prepare a plan for review before submitting it to the experiment queue.",
+        "operationId": "prepare_experiments_studies__study_id__experiment_plan_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentPlan"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/leaderboard": {
+      "get": {
+        "summary": "Get Leaderboard",
+        "operationId": "get_leaderboard_studies__study_id__leaderboard_get",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/report": {
+      "get": {
+        "summary": "Get Report",
+        "description": "Deterministic study report: every number comes from the database.",
+        "operationId": "get_report_studies__study_id__report_get",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/status": {
+      "get": {
+        "summary": "Assistant Status",
+        "description": "Whether the v2 assistant can run, and why not if it cannot.",
+        "operationId": "assistant_status_assistant_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assistant/models": {
+      "get": {
+        "summary": "Assistant Models",
+        "description": "Models the configured key can actually use, from the provider itself.",
+        "operationId": "assistant_models_assistant_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/chat": {
+      "post": {
+        "summary": "Study Chat",
+        "description": "Ask about one study. Numbers come from tools; the reply lists which.",
+        "operationId": "study_chat_studies__study_id__chat_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/compare": {
+      "get": {
+        "summary": "Compare",
+        "description": "Metric deltas, the argument diff, and per-class movement between two runs.",
+        "operationId": "compare_studies__study_id__compare_get",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          },
+          {
+            "name": "a",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "A"
+            }
+          },
+          {
+            "name": "b",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "B"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/convergence": {
+      "get": {
+        "summary": "Run Convergence",
+        "operationId": "run_convergence_runs__run_id__convergence_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/cancel": {
+      "post": {
+        "summary": "Cancel Study",
+        "operationId": "cancel_study_studies__study_id__cancel_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}": {
+      "get": {
+        "summary": "Get Run",
+        "operationId": "get_run_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/artifacts": {
+      "get": {
+        "summary": "List Run Artifacts",
+        "operationId": "list_run_artifacts_runs__run_id__artifacts_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/artifact": {
+      "get": {
+        "summary": "Get Run Artifact",
+        "description": "Serve a plot or image grid Ultralytics already wrote for this run.",
+        "operationId": "get_run_artifact_runs__run_id__artifact_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Path"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/weights": {
+      "get": {
+        "summary": "Download Weights",
+        "operationId": "download_weights_runs__run_id__weights_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/cancel": {
+      "post": {
+        "summary": "Cancel Run",
+        "operationId": "cancel_run_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/logs": {
+      "get": {
+        "summary": "Get Logs",
+        "operationId": "get_logs_runs__run_id__logs_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          },
+          {
+            "name": "tail",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 500,
+              "title": "Tail"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/events": {
+      "get": {
+        "summary": "Get Events",
+        "description": "Full metric history, for a page load before the SSE stream attaches.",
+        "operationId": "get_events_runs__run_id__events_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/logs/stream": {
+      "get": {
+        "summary": "Stream Logs",
+        "operationId": "stream_logs_runs__run_id__logs_stream_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/metrics/stream": {
+      "get": {
+        "summary": "Stream Metrics",
+        "operationId": "stream_metrics_runs__run_id__metrics_stream_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/training/models": {
+      "get": {
+        "summary": "Training Models",
+        "description": "Capabilities without importing GPU libraries in the control plane.",
+        "operationId": "training_models_training_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/adapters": {
+      "post": {
+        "summary": "Request Adapter",
+        "description": "Ask the coding agent for a model that is not in the catalog.",
+        "operationId": "request_adapter_studies__study_id__adapters_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdapterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List Study Adapters",
+        "description": "The generated models requested in one study, newest first, without code.",
+        "operationId": "list_study_adapters_studies__study_id__adapters_get",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/adapters/{adapter_id}": {
+      "get": {
+        "summary": "Get Adapter",
+        "operationId": "get_adapter_adapters__adapter_id__get",
+        "parameters": [
+          {
+            "name": "adapter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Adapter Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/adapters/{adapter_id}/approve": {
+      "post": {
+        "summary": "Approve Adapter",
+        "description": "Register a smoke-tested adapter so experiments can use its model.",
+        "operationId": "approve_adapter_adapters__adapter_id__approve_post",
+        "parameters": [
+          {
+            "name": "adapter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Adapter Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/adapters/{adapter_id}/reject": {
+      "post": {
+        "summary": "Reject Adapter",
+        "operationId": "reject_adapter_adapters__adapter_id__reject_post",
+        "parameters": [
+          {
+            "name": "adapter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Adapter Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/studies/{study_id}/repair-dataset": {
+      "post": {
+        "summary": "Repair Dataset",
+        "operationId": "repair_dataset_studies__study_id__repair_dataset_post",
+        "parameters": [
+          {
+            "name": "study_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Study Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetRepair"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
+  },
+  "components": {
+    "schemas": {
+      "AdapterRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 3,
+            "title": "Model",
+            "description": "new model id, e.g. ssdlite320_mobilenet_v3_large"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "description"
+        ],
+        "title": "AdapterRequest",
+        "description": "Ask the coding agent to write a builder for a model not in the catalog."
+      },
+      "Body_ui_add_experiments_ui_studies__study_id__experiments_post": {
+        "properties": {
+          "models": {
+            "type": "string",
+            "title": "Models"
+          },
+          "epochs": {
+            "type": "integer",
+            "title": "Epochs",
+            "default": 50
+          },
+          "imgsz": {
+            "type": "integer",
+            "title": "Imgsz",
+            "default": 640
+          },
+          "pretrained": {
+            "type": "string",
+            "title": "Pretrained",
+            "default": "on"
+          },
+          "batch": {
+            "type": "string",
+            "title": "Batch",
+            "default": ""
+          },
+          "optimizer": {
+            "type": "string",
+            "title": "Optimizer",
+            "default": ""
+          },
+          "lr0": {
+            "type": "string",
+            "title": "Lr0",
+            "default": ""
+          },
+          "patience": {
+            "type": "string",
+            "title": "Patience",
+            "default": ""
+          },
+          "seed": {
+            "type": "string",
+            "title": "Seed",
+            "default": ""
+          },
+          "mosaic": {
+            "type": "string",
+            "title": "Mosaic",
+            "default": ""
+          },
+          "mixup": {
+            "type": "string",
+            "title": "Mixup",
+            "default": ""
+          },
+          "cos_lr": {
+            "type": "string",
+            "title": "Cos Lr",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "models"
+        ],
+        "title": "Body_ui_add_experiments_ui_studies__study_id__experiments_post"
+      },
+      "Body_ui_create_study_from_goal_ui_studies_from_goal_post": {
+        "properties": {
+          "goal": {
+            "type": "string",
+            "title": "Goal"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "default": ""
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": ""
+          },
+          "license": {
+            "type": "string",
+            "title": "License",
+            "default": ""
+          },
+          "classes": {
+            "type": "string",
+            "title": "Classes",
+            "default": ""
+          },
+          "images": {
+            "type": "string",
+            "title": "Images",
+            "default": ""
+          },
+          "auto_queue": {
+            "type": "string",
+            "title": "Auto Queue",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal",
+          "url"
+        ],
+        "title": "Body_ui_create_study_from_goal_ui_studies_from_goal_post"
+      },
+      "Body_ui_create_study_ui_studies_post": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "dataset_url": {
+            "type": "string",
+            "title": "Dataset Url",
+            "default": ""
+          },
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Body_ui_create_study_ui_studies_post"
+      },
+      "Body_ui_login_ui_login_post": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          },
+          "next": {
+            "type": "string",
+            "title": "Next",
+            "default": "/"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Body_ui_login_ui_login_post"
+      },
+      "Body_ui_repair_dataset_ui_studies__study_id__repair_dataset_post": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "title": "Strategy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategy"
+        ],
+        "title": "Body_ui_repair_dataset_ui_studies__study_id__repair_dataset_post"
+      },
+      "Body_ui_request_adapter_ui_studies__study_id__adapters_post": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "description"
+        ],
+        "title": "Body_ui_request_adapter_ui_studies__study_id__adapters_post"
+      },
+      "Candidate": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "huggingface",
+              "roboflow"
+            ],
+            "title": "Source"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Pass this as dataset.url to POST /studies"
+          },
+          "page_url": {
+            "type": "string",
+            "title": "Page Url"
+          },
+          "classes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Classes"
+          },
+          "n_classes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Classes"
+          },
+          "images": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          },
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "default": "unknown"
+          },
+          "supported": {
+            "type": "boolean",
+            "title": "Supported",
+            "default": true
+          },
+          "downloads": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downloads"
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "default": 0.0
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "id",
+          "title",
+          "url",
+          "page_url"
+        ],
+        "title": "Candidate"
+      },
+      "ChatRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "ChatRequest"
+      },
+      "ChatTurn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "ChatTurn"
+      },
+      "DatasetCreate": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "http",
+              "roboflow",
+              "huggingface",
+              "gdrive"
+            ],
+            "title": "Source",
+            "default": "auto"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "DatasetCreate"
+      },
+      "DatasetRepair": {
+        "properties": {
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "split_train",
+              "use_test"
+            ],
+            "title": "Strategy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "strategy"
+        ],
+        "title": "DatasetRepair"
+      },
+      "ExperimentCreate": {
+        "properties": {
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelConfig"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "models"
+        ],
+        "title": "ExperimentCreate",
+        "description": "Add one or more experiments to an existing study."
+      },
+      "ExperimentPlan": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelConfig"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "models"
+        ],
+        "title": "ExperimentPlan"
+      },
+      "GoalCandidate": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 8,
+            "title": "Url"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "classes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Classes"
+          },
+          "images": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "GoalCandidate",
+        "description": "The search result the person picked. Only url is required."
+      },
+      "GoalStudyCreate": {
+        "properties": {
+          "goal": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Goal"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/GoalCandidate"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "auto_queue": {
+            "type": "boolean",
+            "title": "Auto Queue",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal",
+          "candidate"
+        ],
+        "title": "GoalStudyCreate"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ModelConfig": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "YOLO weights/architecture or a supported Torchvision detection model"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "ultralytics",
+              "torchvision",
+              "generated"
+            ],
+            "title": "Engine",
+            "default": "auto"
+          },
+          "task": {
+            "type": "string",
+            "const": "object_detection",
+            "title": "Task",
+            "default": "object_detection"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pretrained": {
+            "type": "boolean",
+            "title": "Pretrained",
+            "default": true
+          },
+          "epochs": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Epochs",
+            "default": 100
+          },
+          "imgsz": {
+            "type": "integer",
+            "maximum": 2048.0,
+            "minimum": 32.0,
+            "title": "Imgsz",
+            "default": 640
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch",
+            "description": "None means profile default by model scale"
+          },
+          "args": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Args",
+            "description": "Extra engine-specific training arguments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model"
+        ],
+        "title": "ModelConfig",
+        "description": "One run's worth of configuration."
+      },
+      "PlanRequest": {
+        "properties": {
+          "goal": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Goal"
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal"
+        ],
+        "title": "PlanRequest"
+      },
+      "SearchRequest": {
+        "properties": {
+          "goal": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Goal"
+          },
+          "sources": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "huggingface",
+                "roboflow"
+              ]
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal"
+        ],
+        "title": "SearchRequest"
+      },
+      "SearchResult": {
+        "properties": {
+          "goal": {
+            "type": "string",
+            "title": "Goal"
+          },
+          "queries": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Queries"
+          },
+          "wanted_classes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Wanted Classes"
+          },
+          "ranked_by": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "heuristic"
+            ],
+            "title": "Ranked By"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal",
+          "queries",
+          "wanted_classes",
+          "ranked_by",
+          "candidates"
+        ],
+        "title": "SearchResult"
+      },
+      "SignIn": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label",
+            "description": "which device, e.g. 'Pixel 8'"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "SignIn"
+      },
+      "StudyCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetCreate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dataset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset Id"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelConfig"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "StudyCreate",
+        "description": "A study is a dataset plus the experiments run against it.\n\nmodels may be empty: a study is created first, then experiments are added\nto it one at a time, which is what makes iterating on a dataset cheap."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
 }

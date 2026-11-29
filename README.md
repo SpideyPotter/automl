@@ -7,8 +7,9 @@ streams logs, loss/mAP curves and a leaderboard to a web UI.
 ## Quick start
 
 ```bash
-# Control plane (Python 3.12, managed by uv — system Python is untouched)
-uv sync --all-extras
+# Control plane (Python 3.12, managed by uv — system Python is untouched).
+# Not --all-extras: that would pull torch onto the host; training runs in the pod.
+uv sync --extra fetchers --extra llm --extra dev
 ln -sfn "$PWD/.venv/bin/automl" ~/.local/bin/automl   # once: puts `automl` on PATH
 
 # Dev loop: no GPU, no torch, stub trainer. Exercises the whole control plane.
@@ -341,6 +342,40 @@ catalog. Plans are limited to four runs using registered detection models.
 API clients can POST `{"goal":"Compare YOLO11n and Faster R-CNN for 20 epochs"}`
 to `/studies/{id}/experiment-plan`, then submit the returned `models` to
 `/studies/{id}/experiments`.
+
+## Start from a goal
+
+The Studies page opens with **What do you want to detect?** Type a goal in
+plain words, e.g. "potholes on roads from a dashcam", and AutoMl:
+
+1. turns it into short searches and the object names it implies (LLM; without
+   one, the goal's own words are used),
+2. searches Hugging Face Hub (no key) and Roboflow Universe
+   (`AUTOML_ROBOFLOW_API_KEY`) for object detection datasets,
+3. checks each Hugging Face hit's files to see whether AutoMl can read it
+   (YOLO folders, COCO, VOC, Parquet, zipped splits; gated repos and loading
+   scripts are shown greyed out),
+4. ranks them on class match, size, license and popularity, and lets the LLM
+   reorder the top few with one line on why each fits.
+
+Nothing downloads until you press **Use this dataset**. That creates the study,
+and once the dataset is ready an experiment plan is drafted from the same goal
+and shown on the study page. It queues only when you press **Queue these
+experiments** (API clients can opt in to `auto_queue`). Always check the
+license before commercial use.
+
+| Step | API |
+|---|---|
+| Search | `POST /datasets/search {"goal": "..."}` → ranked `candidates` |
+| Create | `POST /studies/from-goal {"goal": "...", "candidate": {<one candidate>}, "auto_queue": false}` |
+| Watch | `GET /studies/{id}/goal` → `waiting_for_dataset` → `planning` → `ready` (or `failed`) |
+| Queue | `POST /studies/{id}/goal/queue` (409 if already queued) |
+| Retry | `POST /studies/{id}/goal/plan` after a failure, or for a different plan |
+
+Hugging Face datasets stored as Parquet (`image` + `objects` with `bbox` and
+`category`) are converted to YOLO. The box format (`xywh`, `xyxy` or
+normalised) is decided once per dataset from the data and recorded as
+`hf_box_format` in the converted `data.yaml`.
 
 ## Tests
 

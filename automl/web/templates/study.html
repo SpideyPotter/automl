@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ study.name }} · AutoMl{% endblock %}
 {% block body %}
-<div id="study-content" {% if dataset and dataset.status.value in ('pending', 'fetching', 'validating') %}
+{% set goal = goal | default(none) %}
+<div id="study-content" {% if (dataset and dataset.status.value in ('pending', 'fetching', 'validating'))
+  or (goal and goal.status.value in ('waiting_for_dataset', 'planning')) %}
   hx-get="/studies/{{ study.id }}/view" hx-trigger="every 4s" hx-select="#study-content"
   hx-swap="outerHTML" {% endif %}>
 <div class="breadcrumb"><a href="/">← Studies</a></div>
@@ -82,6 +84,54 @@
   {% endif %}
   <details><summary>Dataset error details</summary><pre class="err">{{ dataset.error }}</pre></details>
 </section>
+{% endif %}
+
+{% if goal %}
+<section class="panel goal-panel" aria-labelledby="goal-title">
+  <h2 id="goal-title">Goal</h2>
+  <p class="goal-text">{{ goal.goal }}</p>
+  {% if goal.candidate %}
+  <p class="dim sm">Dataset chosen from search: {{ goal.candidate.title or goal.candidate.url }}
+    {% if goal.candidate.license %}· {{ goal.candidate.license }}{% endif %}</p>
+  {% endif %}
+  {% set gs = goal.status.value %}
+  {% if gs == 'waiting_for_dataset' %}
+    <p role="status">Downloading and checking the dataset. An experiment plan is drafted as soon as it's ready.</p>
+  {% elif gs == 'planning' %}
+    <p role="status">The assistant is drafting an experiment plan…</p>
+  {% elif gs == 'failed' %}
+    <p class="err">{{ goal.error }}</p>
+    {% if not (dataset and dataset.status.value == 'failed') %}
+    <form method="post" action="/ui/studies/{{ study.id }}/goal/plan"><button type="submit" class="ghost">Try again</button></form>
+    {% endif %}
+  {% elif goal.plan %}
+    <p>{{ goal.plan.summary }}</p>
+    {% if goal.plan.models %}
+    <ul class="goal-plan">
+      {% for m in goal.plan.models %}
+      <li><strong>{{ m.model }}</strong> · {{ m.epochs }} epochs · {{ m.imgsz }}px{% if m.batch %} · batch {{ m.batch }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if gs == 'ready' and goal.plan.models %}
+    <div class="actions">
+      <form method="post" action="/ui/studies/{{ study.id }}/goal/queue"><button type="submit">Queue these experiments</button></form>
+      <form method="post" action="/ui/studies/{{ study.id }}/goal/plan"><button type="submit" class="ghost">Draft another plan</button></form>
+    </div>
+    {% if goal.error %}<p class="err">{{ goal.error }}</p>{% endif %}
+    {% elif gs == 'queued' %}
+    <p class="dim sm">Queued. Follow them in the runs below.</p>
+    {% else %}
+    <form method="post" action="/ui/studies/{{ study.id }}/goal/plan"><button type="submit" class="ghost">Draft another plan</button></form>
+    {% endif %}
+  {% endif %}
+</section>
+<style>
+.goal-text { font-size:15px; margin:0 0 6px; }
+.goal-plan { margin:12px 0; padding-left:18px; }
+.goal-panel .actions { display:flex; gap:8px; }
+.goal-panel form { margin:0; }
+</style>
 {% endif %}
 
 <details class="panel experiment-composer" {% if error or (not runs and dataset and dataset.status.value == 'ready') %}open{% endif %}>

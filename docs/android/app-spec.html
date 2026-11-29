@@ -195,6 +195,7 @@ html { scroll-behavior: smooth }
     <li><a href="#screens">Screens</a></li>
     <li class="sub"><a href="#s-connect">Connect</a></li>
     <li class="sub"><a href="#s-studies">Studies</a></li>
+    <li class="sub"><a href="#s-goal">Start from a goal</a></li>
     <li class="sub"><a href="#s-new">New study</a></li>
     <li class="sub"><a href="#s-study">Study</a></li>
     <li class="sub"><a href="#s-add">Add experiments</a></li>
@@ -251,12 +252,12 @@ html { scroll-behavior: smooth }
     <div class="rule"><h3>Ids are integers</h3><p>Studies, datasets, runs and adapters each have their own integer id. Timestamps are ISO 8601 without a timezone: treat them as UTC.</p></div>
     <div class="rule"><h3>Read errors from <code>detail</code></h3><p>A 400, 404, 409 or 503 returns <code>{"detail": "message"}</code>. Show the message as it is, because the server writes it for people. A 422 returns <code>detail</code> as a list of field errors. Map each one's <code>loc</code> to its form field.</p></div>
     <div class="rule"><h3>Status codes</h3><p><b>400</b> bad input. <b>401</b> signed out. <b>403</b> admins only. <b>404</b> not found. <b>409</b> wrong state (already finished, not awaiting approval). <b>503</b> the assistant has no LLM key. Offer a retry only on 503 and network errors.</p></div>
-    <div class="rule"><h3>Poll politely</h3><p>Dataset fetching: every 3 s. A study with active runs: every 5 s. An adapter that is generating or in its smoke test: every 10 s. Stop polling when the screen is hidden or the status is final.</p></div>
+    <div class="rule"><h3>Poll politely</h3><p>Dataset fetching: every 3 s. A goal at <code>waiting_for_dataset</code> or <code>planning</code>: every 5 s. A study with active runs: every 5 s. An adapter that is generating or in its smoke test: every 10 s. Stop polling when the screen is hidden or the status is final.</p></div>
     <div class="rule"><h3>Stream live runs</h3><p>On the Run screen, load history from <code>/events</code>, then open <code>/metrics/stream</code>. Close the stream on the <code>end</code> event or when the screen leaves. Reconnect with backoff (1, 2, 4, max 30 s).</p></div>
     <div class="rule"><h3>The client keeps chat history</h3><p>The server is stateless for chat. Send the last 20 turns at most, and each message at most 4000 characters.</p></div>
     <div class="rule"><h3>Confirm what can't be undone</h3><p>Cancel run, cancel study, approve model and reject model each need a confirmation sheet that names exactly what will happen.</p></div>
     <div class="rule"><h3>Approve is admin only</h3><p>An approved adapter is Python that runs on the GPU. The server returns 403 "only an admin can do this" to members on <code>/approve</code>, <code>/reject</code> and <code>/admin/setup</code>. Read <code>role</code> from <code>/auth/me</code> and hide those buttons for members.</p></div>
-    <div class="rule"><h3>Long calls</h3><p><code>experiment-plan</code> and <code>chat</code> wait on the LLM: allow 60 s. <code>/admin/setup</code> can take 30 min: run it as a background job with a progress notice.</p></div>
+    <div class="rule"><h3>Long calls</h3><p><code>experiment-plan</code> and <code>chat</code> wait on the LLM: allow 60 s. <code>/datasets/search</code> searches two sites and asks the LLM: usually 5-20 s, allow 45 s. <code>/admin/setup</code> can take 30 min: run it as a background job with a progress notice.</p></div>
   </div>
   <h3>Error handling in Kotlin</h3>
 <pre><span class="k">sealed interface</span> ApiError {
@@ -278,9 +279,14 @@ html { scroll-behavior: smooth }
     <tr><td class="ep"><span class="verb post">POST</span>/auth/logout</td><td>none</td><td><code>{signed_out}</code>; the token stops working</td><td>Server</td></tr>
     <tr><td class="ep"><span class="verb get">GET</span>/studies</td><td>none</td><td><code>[{id, name, status, dataset_id, runs, created_at}]</code></td><td>Studies</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/studies</td><td><code>{name, dataset: {url, source}}</code> or <code>{name, dataset_id}</code></td><td><code>{id, name, status}</code></td><td>New study</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/datasets/search</td><td><code>{goal}</code> (3-500 chars)</td><td><code>{goal, queries[], wanted_classes[], ranked_by, candidates[{id, source, title, url, page_url, classes[], images, license, format, supported, thumbnail, why}], notes[]}</code>; 400 if it isn't a detection goal</td><td>Start from a goal</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/from-goal</td><td><code>{goal, candidate, name?, auto_queue?}</code>, candidate as returned by search</td><td>201 <code>{id, name, status, goal}</code></td><td>Start from a goal</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}/goal</td><td>none</td><td><code>{goal, status, candidate, plan {summary, models[]}, error}</code>; 404 if the study wasn't made from a goal</td><td>Study (Goal card)</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/goal/queue</td><td>none</td><td><code>{created: [{id, name, model}]}</code>; 409 if already queued or no plan yet</td><td>Study (Goal card)</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/goal/plan</td><td>none</td><td>202, the goal back at <code>waiting_for_dataset</code>; 409 while one is in progress</td><td>Study (Goal card)</td></tr>
     <tr><td class="ep"><span class="verb get">GET</span>/datasets</td><td>none</td><td><code>[{id, url, source, status, n_classes, error}]</code></td><td>New study</td></tr>
     <tr><td class="ep"><span class="verb get">GET</span>/datasets/{id}</td><td>none</td><td><code>status, n_classes, class_names, stats, error</code></td><td>Study</td></tr>
-    <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}</td><td>none</td><td><code>study, dataset, runs[], leaderboard[]</code></td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}</td><td>none</td><td><code>study, dataset, runs[], leaderboard[], goal</code> (null unless made from a goal)</td><td>Study</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/repair-dataset</td><td><code>{strategy: "split_train" | "use_test"}</code></td><td><code>{dataset_id, status}</code></td><td>Study</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/cancel</td><td>none</td><td><code>{cancelled}</code></td><td>Study</td></tr>
     <tr><td class="ep"><span class="verb get">GET</span>/training/models</td><td>none</td><td><code>engines[{name, models[]}]</code></td><td>Add experiments</td></tr>
@@ -381,7 +387,7 @@ html { scroll-behavior: smooth }
         <div class="card"><div class="top"><span class="nm">pcb-defects</span><span class="pill p-bad">failed</span></div><div class="sub">2 runs · dataset 7</div></div>
         <div class="card"><div class="top"><span class="nm">parking-lot</span><span class="pill p-wait">pending</span></div><div class="sub">0 runs · dataset 14</div></div>
       </div>
-      <span class="fab">+ New study</span>
+      <span class="fab">What do you want to detect?</span>
     </div></div>
     <div class="spec">
       <h3>Studies</h3>
@@ -389,13 +395,52 @@ html { scroll-behavior: smooth }
       <h4>Buttons</h4>
       <div class="tbl"><table>
         <tr><th>Label</th><th>Does</th></tr>
-        <tr><td>+ New study</td><td>Opens New study.</td></tr>
+        <tr><td>What do you want to detect? (primary)</td><td>Opens Start from a goal.</td></tr>
+        <tr><td>New study from a link (overflow menu)</td><td>Opens New study, for people who already have a dataset link.</td></tr>
         <tr><td>Tap a card</td><td>Opens that study.</td></tr>
         <tr><td>Settings (gear)</td><td>Opens Server.</td></tr>
         <tr><td>Pull to refresh</td><td>Reloads the list and the GPU line.</td></tr>
       </table></div>
       <h4>Empty</h4>
       <p>"No studies yet. A study is one dataset and the models you train on it." with a <b>Create your first study</b> button.</p>
+    </div>
+  </div>
+
+  <!-- START FROM A GOAL -->
+  <div class="screen" id="s-goal">
+    <div class="phone"><div class="scr">
+      <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">✕</span><span class="t">Start from a goal</span></div>
+      <div class="body">
+        <div><div class="lab">What do you want to detect?</div><div class="in">potholes on roads from a dashcam</div></div>
+        <div class="hint">Searched pothole, road damage · looking for pothole</div>
+        <div class="card"><div class="top"><span class="nm">Road Damage</span><span class="pill p-ok">Roboflow</span></div><div class="sub">3,321 images · CC BY 4.0 · pothole, cracking +2</div><div class="sub">Includes a pothole class and 3,321 images.</div></div>
+        <div class="card"><div class="top"><span class="nm">EDK-Earth/global-potholes</span><span class="pill p-cob">Hugging Face</span></div><div class="sub">10,000+ images · cc-by-4.0 · parquet</div></div>
+        <div class="card" style="opacity:.55"><div class="top"><span class="nm">c/gated-potholes</span><span class="pill p-wait">can't read</span></div><div class="sub">gated</div></div>
+        <div class="foot"><span class="btn pri">Use this dataset</span></div>
+      </div>
+    </div></div>
+    <div class="spec">
+      <h3>Start from a goal</h3>
+      <p class="why">The main way to start. The person says what to find; the server searches Hugging Face and Roboflow Universe and ranks object detection datasets. Nothing downloads until they pick one.</p>
+      <h4>Fields</h4>
+      <div class="tbl"><table>
+        <tr><th>Field</th><th>Sends</th><th>Rule</th></tr>
+        <tr><td>What do you want to detect?</td><td><code>goal</code></td><td>3-500 characters. Keep it for the next step: the same text drives the experiment plan.</td></tr>
+        <tr><td>Study name (optional, under "More")</td><td><code>name</code></td><td>Up to 80. Left empty, the server names it from the dataset title.</td></tr>
+        <tr><td>Queue the plan without asking me (switch, off)</td><td><code>auto_queue</code></td><td>Off by default. On means GPU time is used as soon as a plan exists.</td></tr>
+      </table></div>
+      <h4>Buttons</h4>
+      <div class="tbl"><table>
+        <tr><th>Label</th><th>Does</th></tr>
+        <tr><td>Find datasets</td><td><span class="verb post">POST</span><code>/datasets/search</code>. Show "Searching Hugging Face and Roboflow…" and disable the button. Show <code>notes[]</code> under the results. A 400 goes under the field.</td></tr>
+        <tr><td>Tap a result</td><td>Expands it: all class chips, <code>why</code>, and "Open source page" (<code>page_url</code> in the browser).</td></tr>
+        <tr><td>Use this dataset</td><td>Only on results with <code>supported: true</code>. <span class="verb post">POST</span><code>/studies/from-goal</code> with the whole candidate object, then opens the new study.</td></tr>
+      </table></div>
+      <h4>Each result shows</h4>
+      <p>Title, source, image count (Hugging Face counts are a lower bound: show "10,000+"), license (or "no license given"), up to 6 class chips, and <code>why</code>. Results with <code>supported: false</code> are greyed out with "AutoMl can't read this one" and no button. All of it is third-party text: render it as plain text.</p>
+      <h4>Goal card on the Study screen</h4>
+      <p>When <code>GET /studies/{id}</code> has a <code>goal</code>, show it above the runs. <code>waiting_for_dataset</code>: "Downloading the dataset. A plan is drafted when it's ready." <code>planning</code>: "Drafting an experiment plan…". <code>ready</code>: <code>plan.summary</code>, one row per model (model · epochs · image size · batch), and <b>Queue these experiments</b> (<span class="verb post">POST</span><code>/goal/queue</code>) plus <b>Draft another plan</b> (<span class="verb post">POST</span><code>/goal/plan</code>). <code>queued</code>: "Queued", nothing else. <code>failed</code>: <code>error</code> and <b>Try again</b> (<code>/goal/plan</code>), unless the dataset itself failed.</p>
     </div>
   </div>
 
@@ -753,6 +798,7 @@ val  mAP50 0.734  mAP50-95 0.412</div>
     <li><div><b>Forms</b><span>New study, Add experiments, cancel buttons with confirmation sheets, 400 and 422 error mapping.</span></div></li>
     <li><div><b>Server login and HTTPS</b><span>Token auth and roles on the API, a TLS reverse proxy. Then the real Connect screen.</span></div></li>
     <li><div><b>Assistant screens</b><span>Plan with assistant and Ask.</span></div></li>
+    <li><div><b>Start from a goal</b><span>The goal screen, the candidate list and the Goal card on Study. Make it the Studies screen's primary button.</span></div></li>
     <li><div><b>Coding agent screens</b><span>Request a model, Review a model, the Models tab. Approve only after roles exist.</span></div></li>
     <li><div><b>Notifications</b><span>Server sends FCM on run finished, run failed and model needs review. Tapping one opens that screen.</span></div></li>
   </ol>
@@ -765,6 +811,7 @@ val  mAP50 0.734  mAP50-95 0.412</div>
     <tr><th>Change</th><th>Why the app needs it</th><th>Blocks</th></tr>
     <tr><td><span class="pill p-ok">done</span> <code>POST /auth/token</code>, a bearer-token check on every route, roles <code>member</code> and <code>admin</code></td><td>Accounts are made with <code>automl user add</code>. Turn it on with <code>automl start dgx --auth</code>.</td><td>none</td></tr>
     <tr><td>HTTPS reverse proxy in front of the API (Caddy or nginx, or a k8s ingress)</td><td>The API listens on 127.0.0.1 only. Phones need a public HTTPS address.</td><td>Step 4 onward</td></tr>
+    <tr><td><span class="pill p-ok">done</span> <code>POST /datasets/search</code>, <code>POST /studies/from-goal</code>, <code>/studies/{id}/goal</code></td><td>Find a dataset from a goal, create the study, draft a plan to review.</td><td>none</td></tr>
     <tr><td><span class="pill p-ok">done</span> <code>GET /studies/{id}/adapters</code></td><td>Lists a study's generated models for the Models tab.</td><td>none</td></tr>
     <tr><td><code>POST /devices</code> and FCM sends on status changes</td><td>Training and model review take minutes to hours. People shouldn't have to keep the app open.</td><td>Step 7</td></tr>
     <tr><td>Add <code>queue_position</code> and <code>updated_at</code> to <code>GET /studies/{id}</code> runs</td><td>Lets the app show "queued #2" and refresh only what changed.</td><td>Nice to have</td></tr>

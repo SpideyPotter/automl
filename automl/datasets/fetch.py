@@ -191,12 +191,38 @@ def _fetch_roboflow(url: str, staging: Path) -> Path:
 
 def _fetch_hf(url: str, staging: Path) -> Path:
     try:
-        from huggingface_hub import snapshot_download
+        from huggingface_hub import HfApi, snapshot_download
     except ImportError as exc:
         raise FetchError("huggingface needs the 'fetchers' extra") from exc
     parts = [p for p in urlparse(url).path.split("/") if p and p != "datasets"]
     if len(parts) < 2:
         raise FetchError(f"cannot parse a HF repo id from {url}")
     repo_id = f"{parts[0]}/{parts[1]}"
-    path = snapshot_download(repo_id=repo_id, repo_type="dataset", local_dir=str(staging / "x"))
-    return flatten_single_wrapper(Path(path))
+    try:
+        files = HfApi().list_repo_files(repo_id, repo_type="dataset")
+    except Exception as exc:
+        raise FetchError(f"cannot list {repo_id} on Hugging Face (gated, private or missing?)") from exc
+    # Repos often carry the same data twice (Parquet plus the original
+    # archive). Parquet is the one the converter reads, so fetch only that.
+    patterns = None
+    if any(f.endswith(".parquet") for f in files):
+        patterns = ["*.parquet", "**/*.parquet", "*.json", "README.md"]
+    path = Path(snapshot_download(repo_id=repo_id, repo_type="dataset", local_dir=str(staging / "x"),
+                                  allow_patterns=patterns))
+    _extract_split_zips(path)
+    return flatten_single_wrapper(path)
+
+
+def _extract_split_zips(root: Path) -> None:
+    """Repos like keremberke/* ship data/train.zip, data/valid.zip, ...
+
+    Each archive becomes a directory named after its split. Smaller preview
+    copies ('valid-mini.zip') are skipped so they don't become a fourth split.
+    """
+    for archive in sorted(root.rglob("*.zip")):
+        stem = archive.stem.lower()
+        if "mini" in stem or "sample" in stem:
+            archive.unlink()
+            continue
+        extract(archive, archive.with_suffix(""))
+        archive.unlink()

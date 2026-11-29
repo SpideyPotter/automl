@@ -368,6 +368,7 @@ def _complete(
     key: str | None,
     with_tools: bool = True,
     max_tokens: int = 600,
+    reasoning_effort: str | None = None,
 ):
     """One completion, retrying a rate limit rather than losing the question.
 
@@ -383,6 +384,12 @@ def _complete(
             )
             if with_tools:
                 kwargs["tools"] = TOOL_SCHEMAS
+            if reasoning_effort:
+                # Reasoning models (gpt-oss) otherwise spend the whole budget
+                # thinking and return no content. drop_params lets providers
+                # without the option ignore it instead of failing.
+                kwargs["reasoning_effort"] = reasoning_effort
+                kwargs["drop_params"] = True
             return litellm.completion(**kwargs)
         except Exception as exc:
             text = str(exc)

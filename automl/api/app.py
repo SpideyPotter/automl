@@ -18,6 +18,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from automl.agents import coder
 from automl.agents import experiments as experiment_agent
+from automl.agents import goal as goal_agent
 from automl.analysis import assistant
 from automl.analysis import report as analysis_report
 from automl.analysis import tools as analysis_tools
@@ -36,6 +37,7 @@ from automl.core.schemas import (
     SignIn,
     StudyCreate,
 )
+from automl.datasets import search as dataset_search
 from automl.scheduler import Scheduler
 from automl.training import generated
 from automl.training.catalog import RTDETR_MODELS, TORCHVISION_MODELS, YOLO_MODELS
@@ -56,6 +58,7 @@ async def lifespan(app: FastAPI):
     scheduler = Scheduler()
     scheduler.start()
     coder.recover()
+    goal_agent.recover()
     if get_settings().auth and not users.has_admin():
         log.warning("sign-in is on but there is no admin yet: automl user add NAME --role admin")
     log.info(
@@ -294,6 +297,58 @@ def create_study(payload: StudyCreate):
     return {"id": study.id, "name": study.name, "status": study.status}
 
 
+# ---- goal to study ---------------------------------------------------------
+@app.post("/datasets/search")
+def search_datasets(payload: dataset_search.SearchRequest) -> dataset_search.SearchResult:
+    """Find public detection datasets for a goal. Nothing is downloaded."""
+    try:
+        return dataset_search.search(payload)
+    except dataset_search.SearchError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post("/studies/from-goal", status_code=201)
+def create_study_from_goal(payload: goal_agent.GoalStudyCreate):
+    """Create a study on the chosen candidate; an experiment plan follows in the background."""
+    try:
+        study = goal_agent.create(payload)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"id": study.id, "name": study.name, "status": study.status,
+            "goal": goal_agent.to_json(goal_agent.get(study.id))}
+
+
+def _goal_or_404(study_id: int):
+    row = goal_agent.get(study_id)
+    if row is None:
+        raise HTTPException(404, "this study wasn't created from a goal")
+    return row
+
+
+@app.get("/studies/{study_id}/goal")
+def get_study_goal(study_id: int):
+    return goal_agent.to_json(_goal_or_404(study_id))
+
+
+@app.post("/studies/{study_id}/goal/plan", status_code=202)
+def replan_study_goal(study_id: int):
+    _goal_or_404(study_id)
+    try:
+        return goal_agent.to_json(goal_agent.replan(study_id))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.post("/studies/{study_id}/goal/queue")
+def queue_study_goal(study_id: int):
+    _goal_or_404(study_id)
+    try:
+        runs = goal_agent.queue(study_id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"created": [{"id": r.id, "name": r.name, "model": r.model} for r in runs]}
+
+
 @app.get("/studies")
 def list_studies():
     with session() as s:
@@ -339,6 +394,7 @@ def get_study(study_id: int):
             for r in detail["runs"]
         ],
         "leaderboard": [r.model_dump() for r in detail["leaderboard"]],
+        "goal": goal_agent.to_json(goal_agent.get(study_id)),
     }
 
 
@@ -635,6 +691,62 @@ def ui_create_study(
     return RedirectResponse(f"/studies/{study.id}/view", status_code=303)
 
 
+@app.get("/find", response_class=HTMLResponse)
+def find_view(request: Request, goal: str = "", error: str | None = None):
+    """Describe a goal, see matching datasets, start a study on one."""
+    result, problem = None, error
+    if goal.strip():
+        try:
+            result = dataset_search.search(dataset_search.SearchRequest(goal=goal))
+        except dataset_search.SearchError as exc:
+            problem = str(exc)
+        except ValueError:
+            problem = "describe the goal in 3 to 500 characters"
+    return templates.TemplateResponse(request, "find.html", {
+        "goal": goal, "result": result, "error": problem, "nav": "studies", "health": healthz(),
+    })
+
+
+@app.post("/ui/studies/from-goal")
+def ui_create_study_from_goal(
+    goal: str = Form(...),
+    url: str = Form(...),
+    title: str = Form(""),
+    source: str = Form(""),
+    license: str = Form(""),
+    classes: str = Form(""),
+    images: str = Form(""),
+    auto_queue: str = Form(""),
+):
+    try:
+        study = goal_agent.create(goal_agent.GoalStudyCreate(
+            goal=goal, auto_queue=auto_queue == "on",
+            candidate=goal_agent.GoalCandidate(
+                url=url, title=title or None, source=source or None, license=license or None,
+                classes=[c for c in classes.split("\n") if c.strip()][:200],
+                images=int(images) if images.isdigit() else None,
+            ),
+        ))
+    except ValueError as exc:
+        return RedirectResponse(f"/find?goal={quote(goal)}&error={quote(str(exc))}", status_code=303)
+    return RedirectResponse(f"/studies/{study.id}/view", status_code=303)
+
+
+@app.post("/ui/studies/{study_id}/goal/{action}")
+def ui_study_goal(study_id: int, action: str):
+    _goal_or_404(study_id)
+    try:
+        if action == "queue":
+            goal_agent.queue(study_id)
+        elif action == "plan":
+            goal_agent.replan(study_id)
+        else:
+            raise HTTPException(404, "unknown action")
+    except (ValueError, LookupError) as exc:
+        return RedirectResponse(f"/studies/{study_id}/view?error={quote(str(exc))}", status_code=303)
+    return RedirectResponse(f"/studies/{study_id}/view", status_code=303)
+
+
 def _opt_float(raw: str) -> float | None:
     try:
         return float(raw) if raw.strip() else None
@@ -865,6 +977,7 @@ def study_view(request: Request, study_id: int, error: str | None = None):
         "study.html",
         {**detail, "health": healthz(), "error": error, "nav": "studies",
          "model_groups": _model_groups(),
+         "goal": goal_agent.to_json(goal_agent.get(study_id)),
          "adapters": [_adapter_json(a) for a in coder.for_study(study_id)]},
     )
 

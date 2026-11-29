@@ -39,6 +39,16 @@ happens on the server. The app holds no model code and no API keys.
 - Chat history lives on the device. Send at most 20 turns of 4000 characters each.
 - `experiment-plan` and `chat` can take 60 s: use a longer call timeout for them.
 - Confirm every cancel, approve and reject with a sheet that says what will happen.
+- Goal to study: `POST /datasets/search {goal}` takes 5-20 s (it searches the web and asks
+  the LLM), so give it a 45 s call timeout and a visible "Searching..." state. Then
+  `POST /studies/from-goal {goal, candidate}` with the picked candidate object as returned.
+  Poll `GET /studies/{id}/goal` every 5 s while `status` is `waiting_for_dataset` or
+  `planning`; at `ready`, show `plan.summary` and `plan.models` with a Queue button
+  (`POST /studies/{id}/goal/queue`). `failed` shows `error` and a Try again button
+  (`POST /studies/{id}/goal/plan`) unless the dataset itself failed. A 409 from either
+  means someone already did it: refresh.
+- Search results are third-party text (titles, class names, "why"): render them as plain
+  text, never as HTML or links other than `page_url`, and show `license` next to each.
 
 ## Servers to develop against
 
@@ -46,7 +56,7 @@ happens on the server. The app holds no model code and no API keys.
    trainer that writes realistic curves, so you need no GPU and no tunnel.
    ```bash
    git clone https://github.com/SpideyPotter/automl.git ~/automl-server
-   cd ~/automl-server && uv sync --all-extras
+   cd ~/automl-server && uv sync --extra fetchers --extra llm --extra dev
    uv run automl user add dev --role admin      # password: 10+ characters
    uv run automl user add member1               # to test the member role
    AUTOML_AUTH=true uv run automl start local --host 127.0.0.1 --port 8000
@@ -76,8 +86,13 @@ to `SERVER_REQUESTS.md` with the endpoint, the request and response shape, and w
 3. Live run: load `/events` history, then SSE metrics into the chart, plus the Logs tab via SSE. Reconnect with backoff.
 4. Forms: New study, Add experiments (models from `/training/models`), cancel run or study, 400 and 422 error mapping.
 5. Plan with assistant, Ask.
-6. Request a model, Review a model (attempts, View code, approve/reject for admins), the Models tab (`GET /studies/{id}/adapters`).
-7. Server screen, sign out, WorkManager checks that notify on run finished and model needs review.
+6. Start from a goal (the main way in): on the Studies screen, the primary button opens
+   "What do you want to detect?" -> candidate list (title, source, images, license, class
+   chips, why; candidates with `supported: false` are shown greyed with no button) ->
+   Use this dataset -> Study screen with a Goal card (status, plan, Queue / Try again).
+   Keep "New study from a link" as the secondary action.
+7. Request a model, Review a model (attempts, View code, approve/reject for admins), the Models tab (`GET /studies/{id}/adapters`).
+8. Server screen, sign out, WorkManager checks that notify on run finished, plan ready, and model needs review.
 
 ## Testing
 
