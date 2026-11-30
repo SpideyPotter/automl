@@ -130,6 +130,44 @@
         }
       }
     },
+    "/datasets/{dataset_id}/sample.jpg": {
+      "get": {
+        "summary": "Dataset Sample Image",
+        "description": "A small sample image from the dataset, made the first time a page shows it.",
+        "operationId": "dataset_sample_image_datasets__dataset_id__sample_jpg_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/datasets": {
       "get": {
         "summary": "List Datasets",
@@ -429,6 +467,45 @@
             "schema": {
               "type": "integer",
               "title": "Study Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/goals": {
+      "get": {
+        "summary": "List Goals",
+        "description": "Goals started most recently, newest first, for the app's Agent screen.",
+        "operationId": "list_goals_goals_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 8,
+              "title": "Limit"
             }
           }
         ],
@@ -1571,210 +1648,6 @@
         ],
         "title": "AdapterRequest",
         "description": "Ask the coding agent to write a builder for a model not in the catalog."
-      },
-      "Body_ui_add_experiments_ui_studies__study_id__experiments_post": {
-        "properties": {
-          "models": {
-            "type": "string",
-            "title": "Models"
-          },
-          "epochs": {
-            "type": "integer",
-            "title": "Epochs",
-            "default": 50
-          },
-          "imgsz": {
-            "type": "integer",
-            "title": "Imgsz",
-            "default": 640
-          },
-          "pretrained": {
-            "type": "string",
-            "title": "Pretrained",
-            "default": "on"
-          },
-          "batch": {
-            "type": "string",
-            "title": "Batch",
-            "default": ""
-          },
-          "optimizer": {
-            "type": "string",
-            "title": "Optimizer",
-            "default": ""
-          },
-          "lr0": {
-            "type": "string",
-            "title": "Lr0",
-            "default": ""
-          },
-          "patience": {
-            "type": "string",
-            "title": "Patience",
-            "default": ""
-          },
-          "seed": {
-            "type": "string",
-            "title": "Seed",
-            "default": ""
-          },
-          "mosaic": {
-            "type": "string",
-            "title": "Mosaic",
-            "default": ""
-          },
-          "mixup": {
-            "type": "string",
-            "title": "Mixup",
-            "default": ""
-          },
-          "cos_lr": {
-            "type": "string",
-            "title": "Cos Lr",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "models"
-        ],
-        "title": "Body_ui_add_experiments_ui_studies__study_id__experiments_post"
-      },
-      "Body_ui_create_study_from_goal_ui_studies_from_goal_post": {
-        "properties": {
-          "goal": {
-            "type": "string",
-            "title": "Goal"
-          },
-          "url": {
-            "type": "string",
-            "title": "Url"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title",
-            "default": ""
-          },
-          "source": {
-            "type": "string",
-            "title": "Source",
-            "default": ""
-          },
-          "license": {
-            "type": "string",
-            "title": "License",
-            "default": ""
-          },
-          "classes": {
-            "type": "string",
-            "title": "Classes",
-            "default": ""
-          },
-          "images": {
-            "type": "string",
-            "title": "Images",
-            "default": ""
-          },
-          "auto_queue": {
-            "type": "string",
-            "title": "Auto Queue",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "goal",
-          "url"
-        ],
-        "title": "Body_ui_create_study_from_goal_ui_studies_from_goal_post"
-      },
-      "Body_ui_create_study_ui_studies_post": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "dataset_url": {
-            "type": "string",
-            "title": "Dataset Url",
-            "default": ""
-          },
-          "dataset_id": {
-            "type": "string",
-            "title": "Dataset Id",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "Body_ui_create_study_ui_studies_post"
-      },
-      "Body_ui_login_ui_login_post": {
-        "properties": {
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          },
-          "next": {
-            "type": "string",
-            "title": "Next",
-            "default": "/"
-          }
-        },
-        "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
-        "title": "Body_ui_login_ui_login_post"
-      },
-      "Body_ui_repair_dataset_ui_studies__study_id__repair_dataset_post": {
-        "properties": {
-          "strategy": {
-            "type": "string",
-            "title": "Strategy"
-          }
-        },
-        "type": "object",
-        "required": [
-          "strategy"
-        ],
-        "title": "Body_ui_repair_dataset_ui_studies__study_id__repair_dataset_post"
-      },
-      "Body_ui_request_adapter_ui_studies__study_id__adapters_post": {
-        "properties": {
-          "model": {
-            "type": "string",
-            "title": "Model"
-          },
-          "description": {
-            "type": "string",
-            "title": "Description"
-          }
-        },
-        "type": "object",
-        "required": [
-          "model",
-          "description"
-        ],
-        "title": "Body_ui_request_adapter_ui_studies__study_id__adapters_post"
-      },
-      "Body_ui_retry_failed_runs_ui_studies__study_id__retry_post": {
-        "properties": {
-          "run_ids": {
-            "type": "string",
-            "title": "Run Ids",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "title": "Body_ui_retry_failed_runs_ui_studies__study_id__retry_post"
       },
       "Box": {
         "properties": {

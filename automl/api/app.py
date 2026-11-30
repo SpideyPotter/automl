@@ -12,8 +12,8 @@ from urllib.parse import quote
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
 from prometheus_client import CONTENT_TYPE_LATEST
+from pydantic import BaseModel
 from sqlmodel import select
 from sse_starlette.sse import EventSourceResponse
 
@@ -28,6 +28,7 @@ from automl.api.monitoring import render_metrics
 from automl.core import users
 from automl.core.config import get_settings
 from automl.core.db import CodedAdapter, Dataset, DatasetStatus, Run, Study, init_db, session
+from automl.core.failures import classify
 from automl.core.schemas import (
     AdapterRequest,
     ChatRequest,
@@ -40,9 +41,9 @@ from automl.core.schemas import (
 )
 from automl.datasets import search as dataset_search
 from automl.scheduler import Scheduler
-from automl.web import view as web_view
 from automl.training import generated
 from automl.training.catalog import RTDETR_MODELS, TORCHVISION_MODELS, YOLO_MODELS
+from automl.web import view as web_view
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s %(message)s"
@@ -257,6 +258,11 @@ def dataset_sample_image(dataset_id: int):
     from automl.web import samples
 
     path = samples.thumb_file(dataset_id)
+    if path is None:  # nobody has shown this dataset yet: make it now
+        with session() as s:
+            dataset = s.get(Dataset, dataset_id)
+        if dataset is not None and samples.sample(dataset):
+            path = samples.thumb_file(dataset_id)
     if path is None:
         raise HTTPException(404, "no sample image for this dataset yet")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
@@ -280,9 +286,30 @@ def list_datasets():
                 "status": d.status,
                 "n_classes": d.n_classes,
                 "error": d.error,
+                **_dataset_extras(d),
             }
             for d in s.exec(select(Dataset).order_by(Dataset.id.desc())).all()
         ]
+
+
+def _dataset_extras(d) -> dict:
+    """Fields the web pages show and the app needs too: a readable name, a sample
+    image with its boxes, and a plain problem when it failed."""
+    from automl.web import samples
+
+    problem = web_view.dataset_problem(d.error) if d.error else None
+    return {
+        "name": web_view.dataset_name(d),
+        "status_text": web_view.dataset_word(d.status)[0],
+        "class_names": d.class_names,
+        "sample": samples.sample(d),
+        "problem": {"message": problem[0], "hint": problem[1]} if problem else None,
+    }
+
+
+def _phase(dataset, runs, goal) -> dict:
+    text, tone = web_view.study_phase(dataset, runs, goal)
+    return {"text": text, "tone": tone}
 
 
 @app.get("/datasets/{dataset_id}")
@@ -301,6 +328,7 @@ def get_dataset(dataset_id: int):
             "class_names": d.class_names,
             "stats": d.stats,
             "error": d.error,
+            **_dataset_extras(d),
         }
 
 
@@ -368,23 +396,65 @@ def queue_study_goal(study_id: int):
 
 @app.get("/studies")
 def list_studies():
+    from automl.web import samples
+
+    goals = goal_agent.by_study()
+    out = []
+    for row in service.study_summaries():
+        st, ds = row["study"], row["dataset"]
+        goal = goals.get(st.id)
+        text, tone = web_view.study_phase(ds, [], goal, counts=row["counts"])
+        sample = samples.sample(ds)
+        out.append(
+            {
+                "id": st.id,
+                "name": st.name,
+                "status": st.status,
+                "dataset_id": st.dataset_id,
+                "runs": row["n_experiments"],
+                "created_at": st.created_at,
+                "phase": {"text": text, "tone": tone},
+                "counts": row["counts"],
+                "best_map50_95": row["best_map50_95"],
+                "best_name": row["best_name"],
+                "dataset_name": web_view.dataset_name(ds) if ds else None,
+                "sample_image": sample["image"] if sample else None,
+                "from_goal": goal is not None,
+            }
+        )
+    return out
+
+
+@app.get("/goals")
+def list_goals(limit: int = 8):
+    """Goals started most recently, newest first, for the app's Agent screen."""
+    from automl.web import samples
+
+    rows = goal_agent.recent(max(1, min(limit, 50)))
+    out = []
     with session() as s:
-        out = []
-        for st in s.exec(select(Study).order_by(Study.id.desc())).all():
-            if st.name == service.SANDBOX_STUDY:
-                continue
-            runs = s.exec(select(Run).where(Run.study_id == st.id)).all()
-            out.append(
-                {
-                    "id": st.id,
-                    "name": st.name,
-                    "status": st.status,
-                    "dataset_id": st.dataset_id,
-                    "runs": len(runs),
-                    "created_at": st.created_at,
-                }
-            )
-        return out
+        for g in rows:
+            study = s.get(Study, g.study_id)
+            ds = s.get(Dataset, study.dataset_id) if study else None
+            sample = samples.sample(ds)
+            out.append({
+                **goal_agent.to_json(g),
+                "created_at": g.created_at,
+                "study_name": study.name if study else None,
+                "dataset_status": ds.status if ds else None,
+                "sample_image": sample["image"] if sample else None,
+                "status_text": GOAL_WORDS.get(g.status.value, g.status.value),
+            })
+    return out
+
+
+GOAL_WORDS = {
+    "waiting_for_dataset": "Downloading the dataset",
+    "planning": "Drafting experiments",
+    "ready": "Plan ready to review",
+    "queued": "Queued",
+    "failed": "Failed",
+}
 
 
 @app.get("/studies/{study_id}")
@@ -394,24 +464,39 @@ def get_study(study_id: int):
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
     st, ds = detail["study"], detail["dataset"]
+    goal = goal_agent.to_json(goal_agent.get(study_id))
     return {
         "study": {"id": st.id, "name": st.name, "status": st.status},
-        "dataset": {"id": ds.id, "url": ds.url, "status": ds.status, "stats": ds.stats}
+        "dataset": {"id": ds.id, "url": ds.url, "status": ds.status, "stats": ds.stats,
+                    "n_classes": ds.n_classes, "error": ds.error, **_dataset_extras(ds)}
         if ds
         else None,
-        "runs": [
-            {
-                "id": r.id,
-                "name": r.name,
-                "model": r.model,
-                "state": r.state,
-                "epochs_done": r.epochs_done,
-                "error": r.error,
-            }
-            for r in detail["runs"]
-        ],
+        "runs": [_run_summary(r) for r in detail["runs"]],
         "leaderboard": [r.model_dump() for r in detail["leaderboard"]],
-        "goal": goal_agent.to_json(goal_agent.get(study_id)),
+        "goal": goal,
+        "phase": _phase(ds, detail["runs"], goal),
+        # Failed runs grouped by cause, as the study page shows them. Retried runs are left out.
+        "failure_groups": [
+            {"kind": g["kind"], "message": g["message"], "hint": g["hint"],
+             "run_ids": [r.id for r in g["runs"]], "retryable": g["kind"] != "cancelled"}
+            for g in web_view.failure_groups(detail["runs"])
+        ],
+    }
+
+
+def _run_summary(r) -> dict:
+    d = classify(r.error) if r.error else None
+    return {
+        "id": r.id,
+        "name": r.name,
+        "model": r.model,
+        "state": r.state,
+        "state_text": web_view.run_word(r.state),
+        "epochs_done": r.epochs_done,
+        "epochs": (r.config or {}).get("train_args", {}).get("epochs"),
+        "error": r.error,
+        "diagnosis": {"kind": d.kind, "message": d.message, "hint": d.hint} if d else None,
+        "retried_as": (r.config or {}).get("retried_as"),
     }
 
 

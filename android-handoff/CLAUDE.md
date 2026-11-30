@@ -8,8 +8,9 @@ happens on the server. The app holds no model code and no API keys.
 
 ## Source of truth
 
-- `docs/android-app-spec.html`: every screen, its fields, validation, buttons,
-  and the endpoint each control calls. Open it in a browser. Follow it.
+- `docs/android-app-spec.html` (version 5): every screen, its fields, validation, buttons,
+  and the endpoint each control calls. Open it in a browser. Follow it. Its first
+  section, "What changed in v5", lists what an app built to v4 has to change.
 - `docs/openapi.json`: the server's real JSON API (FastAPI-generated). Generate
   or hand-write the Retrofit models from it. If the spec and the schema
   disagree, the schema wins. Write the disagreement down in `SERVER_REQUESTS.md`.
@@ -54,6 +55,17 @@ happens on the server. The app holds no model code and no API keys.
   boxes, transparent PNG); otherwise draw each of `boxes` (x, y, w, h are 0-1 fractions of
   the image) as a 2 dp outline coloured by `cls % 5`, with the first box of each label
   tagged. No preview: a dark frame saying "No sample image".
+- Status words (v5): show the server's plain text, never the raw enum. Runs have
+  `state_text`, datasets and goals have `status_text`, studies have `phase {text, tone}`.
+  Tone picks the dot colour: ok green, run blue, wait amber, bad red, off grey.
+- Dataset pictures (v5): `dataset.sample {image, aspect, boxes[]}` and `sample_image` on
+  studies and goals. Draw them like search previews. Load images (`sample.jpg`, run
+  artifacts) through the app's OkHttp client so the bearer token is sent. `null`: dark frame.
+- Failures (v5): show `failure_groups` from `GET /studies/{id}`, not raw run errors. Each
+  group has `message`, `hint`, `run_ids` and `retryable`. Retry with
+  `POST /studies/{id}/retry {run_ids}`. A run whose `retried_as` is set shows "See the retry"
+  (opens that run) instead of a Retry button.
+- Agent tab (v5): bottom navigation has Agent and Studies. "Your goals" is `GET /goals?limit=8`.
 
 ## Servers to develop against
 
@@ -98,6 +110,7 @@ to `SERVER_REQUESTS.md` with the endpoint, the request and response shape, and w
    Keep "New study from a link" as the secondary action.
 7. Request a model, Review a model (attempts, View code, approve/reject for admins), the Models tab (`GET /studies/{id}/adapters`).
 8. Server screen, sign out, WorkManager checks that notify on run finished, plan ready, and model needs review.
+9. Catch up to v5 (for an app built to v4): see `UPDATE_PROMPT.md` and "What changed in v5" in the spec.
 
 ## Testing
 

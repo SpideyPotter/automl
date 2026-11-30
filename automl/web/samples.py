@@ -116,7 +116,12 @@ def sample(dataset: Any) -> dict[str, Any] | None:
     """The sample for a ready dataset, or None."""
     if dataset is None or getattr(dataset.status, "value", dataset.status) != "ready" or not dataset.path:
         return None
-    return _sample(dataset.id, dataset.path, tuple(dataset.class_names or ()))
+    args = (dataset.id, dataset.path, tuple(dataset.class_names or ()))
+    result = _sample(*args)
+    if result and not _thumb_path(dataset.id).exists():
+        _sample.cache_clear()  # the thumbnail was cleaned up after it was cached: make it again
+        result = _sample(*args)
+    return result
 
 
 def thumb_file(dataset_id: int) -> Path | None:

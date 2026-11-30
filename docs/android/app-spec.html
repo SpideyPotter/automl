@@ -114,7 +114,7 @@ pre .k { color: #8FB0FF } pre .s { color: #F5C66A } pre .c { color: #7F8DA6 }
 .spec .why { color: var(--ink-2) }
 .spec h4 { font: 600 14px/1.3 var(--body); margin: 18px 0 4px; color: var(--ink) }
 
-.phone { width: 300px; max-width: 100%; background: var(--phone); border-radius: 34px; padding: 10px; box-shadow: 0 18px 40px -22px rgba(10, 20, 40, .55) }
+.phone { align-self: start; width: 300px; max-width: 100%; background: var(--phone); border-radius: 34px; padding: 10px; box-shadow: 0 18px 40px -22px rgba(10, 20, 40, .55) }
 .scr { background: var(--screen); border-radius: 26px; overflow: hidden; height: 600px; display: flex; flex-direction: column; font-size: 13px; line-height: 1.4; position: relative; color: var(--ink) }
 .sb { display: flex; justify-content: space-between; padding: 8px 18px 2px; font: 500 11px var(--mono); color: var(--ink-2) }
 .bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px 10px }
@@ -172,6 +172,27 @@ pre .k { color: #8FB0FF } pre .s { color: #F5C66A } pre .c { color: #7F8DA6 }
 .sheet { position: absolute; inset: auto 0 0 0; background: var(--screen); border-top: 1px solid var(--rule); border-radius: 18px 18px 0 0; padding: 14px; box-shadow: 0 -10px 30px -12px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 8px }
 .scrim { position: absolute; inset: 0; background: rgba(10, 18, 32, .42) }
 .handle { width: 36px; height: 4px; border-radius: 2px; background: var(--rule); margin: 0 auto 4px }
+/* v5 mockup parts: sample pictures with boxes, bottom navigation, step trail */
+.pic { position: relative; border-radius: 8px; overflow: hidden; background: #2A3346; aspect-ratio: 16 / 10 }
+.pic.sm { width: 54px; flex: 0 0 54px; aspect-ratio: 1; border-radius: 6px }
+.pic .scene { position: absolute; inset: 0; background: linear-gradient(180deg, #6F8DB8 0%, #A9BED8 58%, #5E6E58 58%, #48563F 100%) }
+.pic .bx { position: absolute; border: 2px solid var(--k, #ffb000); border-radius: 2px }
+.pic .bx b { position: absolute; left: -2px; top: -15px; background: var(--k, #ffb000); color: #111; font: 600 9px/1 var(--mono); padding: 2px 4px; border-radius: 2px 2px 2px 0; white-space: nowrap }
+.row-pic { display: flex; gap: 10px; align-items: center }
+.row-pic .card-t { min-width: 0; flex: 1 }
+.ph { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600 }
+.ph::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.t-ok { color: var(--ok) } .t-run { color: var(--cobalt) } .t-wait { color: var(--warn) } .t-bad { color: var(--bad) } .t-off { color: var(--wait) }
+.bnav { display: flex; border-top: 1px solid var(--rule); background: var(--screen) }
+.bnav span { flex: 1; text-align: center; padding: 8px 0 10px; font-size: 11px; color: var(--ink-2) }
+.bnav .on { color: var(--cobalt); font-weight: 700 }
+.trail { display: flex; gap: 6px; font-size: 10.5px; color: var(--ink-2) }
+.trail span { flex: 1; border-top: 3px solid var(--rule); padding-top: 4px }
+.trail .on { border-color: var(--box); color: var(--ink); font-weight: 600 }
+.trail .done { border-color: var(--ok) }
+.ask-big { font: 700 17px/1.25 var(--display); font-stretch: 90%; border: 2px solid var(--box); border-radius: 10px; padding: 10px; min-height: 66px }
+.fail { border-left: 3px solid var(--bad); padding: 6px 0 6px 9px; font-size: 12px }
+.new5 { display: inline-block; font: 600 10.5px/1 var(--mono); background: var(--box); color: var(--box-ink); padding: 3px 5px; border-radius: 3px; vertical-align: 2px; margin-left: 4px }
 .ex { font-size: 12px; color: var(--ink-2); text-align: center; margin-top: 8px }
 
 .order { counter-reset: s; list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 10px }
@@ -188,14 +209,15 @@ html { scroll-behavior: smooth }
 <nav class="index" aria-label="Sections">
   <p>AutoMl for Android</p>
   <ol>
+    <li><a href="#v5">What changed in v5</a></li>
     <li><a href="#shape">How the app connects</a></li>
     <li><a href="#rules">API rules</a></li>
     <li><a href="#endpoints">Endpoint list</a></li>
-    <li><a href="#states">Status badges</a></li>
+    <li><a href="#states">Status words</a></li>
     <li><a href="#screens">Screens</a></li>
     <li class="sub"><a href="#s-connect">Connect</a></li>
     <li class="sub"><a href="#s-studies">Studies</a></li>
-    <li class="sub"><a href="#s-goal">Start from a goal</a></li>
+    <li class="sub"><a href="#s-goal">Agent</a></li>
     <li class="sub"><a href="#s-new">New study</a></li>
     <li class="sub"><a href="#s-study">Study</a></li>
     <li class="sub"><a href="#s-add">Add experiments</a></li>
@@ -212,10 +234,30 @@ html { scroll-behavior: smooth }
 
 <main>
 <header class="hero">
-  <div class="det"><span class="tag">android_app 0.97</span><h1>AutoMl for Android</h1></div>
+  <div class="det"><span class="tag">android_app v5</span><h1>AutoMl for Android</h1></div>
   <p class="lede">A phone client for the AutoMl control plane: start studies, queue experiments, watch training live, ask about results, and approve models the coding agent writes. This page lists the API rules the app must follow, every screen with its forms and buttons, and the endpoint each control calls.</p>
+  <p class="small"><b>Version 5, 30 Nov 2026.</b> If the app is already built to version 4, start with <a href="#v5">What changed in v5</a>: it lists every change and the fields that carry it. Nothing was removed or renamed, so a v4 app keeps working while you catch up.</p>
   <p class="small">The endpoints are taken from <code>automl/api/app.py</code> as it is today. Items marked <span class="pill p-box">add on server</span> don't exist yet and have to be built before the app can ship.</p>
 </header>
+
+<section id="v5">
+  <h2>What changed in v5</h2>
+  <p>The web app was reworked around plain words, pictures of each dataset and the agent page. These are the changes to bring into the Android app, in a sensible order. The server sends every field below today. All of them are additions, so with <code>ignoreUnknownKeys</code> a v4 build doesn't break.</p>
+  <div class="tbl"><table>
+    <tr><th>Change in the app</th><th>What to build</th><th>Server fields</th></tr>
+    <tr><td><b>1. Plain words for every status</b></td><td>Show "Waiting", "Training", "Finished" and so on instead of <code>queued</code>, <code>running</code>, <code>succeeded</code>. Each study gets one phase line such as "Plan ready to review". Use the server's text, so the web and the phone always say the same thing. See <a href="#states">Status words</a>.</td><td><code>runs[].state_text</code>, <code>phase {text, tone}</code> on studies, <code>status_text</code> on datasets and goals</td></tr>
+    <tr><td><b>2. An Agent tab</b></td><td>A bottom navigation bar with <b>Agent</b> and <b>Studies</b>. Agent replaces the Studies screen's "What do you want to detect?" button. It has the sentence prompt, the three-step trail, the image cards, and "Your goals". See <a href="#s-goal">Agent</a>.</td><td>new <code>GET /goals?limit=8</code></td></tr>
+    <tr><td><b>3. Pictures of each dataset</b></td><td>Studies cards, the dataset card, the New study picker and "Your goals" show a sample image from the dataset with its labelled boxes drawn on top, the same way as search results.</td><td><code>dataset.sample {image, aspect, boxes[]}</code>, <code>sample_image</code> on studies and goals, <code>GET /datasets/{id}/sample.jpg</code></td></tr>
+    <tr><td><b>4. Studies cards</b></td><td>Picture, study name, the dataset's readable name, phase, experiment count and best mAP50-95.</td><td><code>GET /studies</code>: <code>phase, dataset_name, sample_image, best_map50_95, best_name, counts, from_goal</code></td></tr>
+    <tr><td><b>5. Study screen, results first</b></td><td>Header with the phase. Then Results (a one-line verdict and the leaderboard of finished runs), In progress (waiting and training runs only), Didn't finish (failed runs grouped by cause, each group with its reason, what to do, and a Retry button), and cancelled runs collapsed into one line. See <a href="#s-study">Study</a>.</td><td><code>failure_groups[{kind, message, hint, run_ids, retryable}]</code>, <code>runs[].diagnosis</code>, <code>runs[].retried_as</code>, <code>runs[].epochs</code></td></tr>
+    <tr><td><b>6. Retry failed runs</b></td><td><b>Retry these 3</b> on each failure group, and <b>Retry this run</b> on a failed Run screen. A retried run shows <b>See the retry</b> instead, which opens the copy. The copy is named <code>&lt;name&gt;-retry</code> and joins the queue.</td><td><code>POST /studies/{id}/retry {run_ids?}</code>; 400 when none are left to retry</td></tr>
+    <tr><td><b>7. New study picks a picture</b></td><td>"Use one I added" becomes a grid of picture tiles of ready datasets (name, class count, image count) instead of a dropdown of links.</td><td><code>GET /datasets</code>: <code>name, sample, class_names, status_text</code></td></tr>
+    <tr><td><b>8. Dataset problems in plain words</b></td><td>A failed dataset shows what went wrong and what to do, for example "Roboflow has no such version of this dataset", instead of the raw error.</td><td><code>dataset.problem {message, hint}</code></td></tr>
+    <tr><td><b>9. Goal plan as a table</b></td><td>Show the drafted plan as a table: model, epochs, image size, batch. <code>batch</code> is now always set. The planner caps it at what fits on the GPU, and when it lowers one, <code>plan.summary</code> ends with a note such as "Batch for rtdetr-l.pt lowered from 16 to 2 to fit the GPU".</td><td><code>goal.plan.models[].batch</code></td></tr>
+    <tr><td><b>10. Grouped report findings</b></td><td>Where the app shows the study report or the assistant quotes it, one finding can now cover many runs ("10 runs had not finished learning… Runs: a, b, c"). Same shape <code>{kind, title, detail}</code>, longer text: let it wrap.</td><td><code>GET /studies/{id}/report</code> <code>findings[]</code></td></tr>
+  </table></div>
+  <p class="small">Images (<code>sample.jpg</code>, <code>/runs/{id}/artifact</code>) need the bearer token like every other call. Give Coil the app's OkHttp client so the interceptor adds it. A <code>sample</code> or <code>sample_image</code> of <code>null</code> means the dataset isn't ready or has no labelled image: draw the dark "No sample image" frame.</p>
+</section>
 
 <section id="shape">
   <h2>How the app connects</h2>
@@ -277,16 +319,19 @@ html { scroll-behavior: smooth }
     <tr><td class="ep"><span class="verb post">POST</span>/auth/token</td><td><code>{username, password, label}</code> (label: device name)</td><td><code>{token, token_type, username, role, expires_at}</code>; 401 "wrong username or password"</td><td>Connect</td></tr>
     <tr><td class="ep"><span class="verb get">GET</span>/auth/me</td><td>none</td><td><code>{auth, username, role}</code></td><td>Every launch, Server</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/auth/logout</td><td>none</td><td><code>{signed_out}</code>; the token stops working</td><td>Server</td></tr>
-    <tr><td class="ep"><span class="verb get">GET</span>/studies</td><td>none</td><td><code>[{id, name, status, dataset_id, runs, created_at}]</code></td><td>Studies</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/studies</td><td>none</td><td><code>[{id, name, status, dataset_id, runs, created_at, phase {text, tone}, counts {state: n}, best_map50_95, best_name, dataset_name, sample_image, from_goal}]</code> <span class="new5">v5</span></td><td>Studies</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/studies</td><td><code>{name, dataset: {url, source}}</code> or <code>{name, dataset_id}</code></td><td><code>{id, name, status}</code></td><td>New study</td></tr>
-    <tr><td class="ep"><span class="verb post">POST</span>/datasets/search</td><td><code>{goal}</code> (3-500 chars)</td><td><code>{goal, queries[], wanted_classes[], ranked_by, candidates[{id, source, title, description, url, page_url, classes[], images, license, format, supported, preview {image, overlay, boxes[{x, y, w, h, cls, label}], aspect}, why}], searched, notes[]}</code>; 400 if it isn't a detection goal</td><td>Start from a goal</td></tr>
-    <tr><td class="ep"><span class="verb post">POST</span>/studies/from-goal</td><td><code>{goal, candidate, name?, auto_queue?}</code>, candidate as returned by search</td><td>201 <code>{id, name, status, goal}</code></td><td>Start from a goal</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/datasets/search</td><td><code>{goal}</code> (3-500 chars)</td><td><code>{goal, queries[], wanted_classes[], ranked_by, candidates[{id, source, title, description, url, page_url, classes[], images, license, format, supported, preview {image, overlay, boxes[{x, y, w, h, cls, label}], aspect}, why}], searched, notes[]}</code>; 400 if it isn't a detection goal</td><td>Agent</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/from-goal</td><td><code>{goal, candidate, name?, auto_queue?}</code>, candidate as returned by search</td><td>201 <code>{id, name, status, goal}</code></td><td>Agent</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/goals?limit=8</td><td>limit 1-50</td><td><code>[{study_id, study_name, goal, status, status_text, candidate, plan, error, dataset_status, sample_image, created_at, updated_at}]</code> newest first <span class="new5">v5</span></td><td>Agent (Your goals)</td></tr>
     <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}/goal</td><td>none</td><td><code>{goal, status, candidate, plan {summary, models[]}, error}</code>; 404 if the study wasn't made from a goal</td><td>Study (Goal card)</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/goal/queue</td><td>none</td><td><code>{created: [{id, name, model}]}</code>; 409 if already queued or no plan yet</td><td>Study (Goal card)</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/goal/plan</td><td>none</td><td>202, the goal back at <code>waiting_for_dataset</code>; 409 while one is in progress</td><td>Study (Goal card)</td></tr>
-    <tr><td class="ep"><span class="verb get">GET</span>/datasets</td><td>none</td><td><code>[{id, url, source, status, n_classes, error}]</code></td><td>New study</td></tr>
-    <tr><td class="ep"><span class="verb get">GET</span>/datasets/{id}</td><td>none</td><td><code>status, n_classes, class_names, stats, error</code></td><td>Study</td></tr>
-    <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}</td><td>none</td><td><code>study, dataset, runs[], leaderboard[], goal</code> (null unless made from a goal)</td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/datasets</td><td>none</td><td><code>[{id, url, source, status, n_classes, error, name, status_text, class_names, sample, problem}]</code> <span class="new5">v5</span></td><td>New study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/datasets/{id}</td><td>none</td><td><code>status, n_classes, class_names, stats, error</code>, plus <code>name, status_text, sample {image, aspect, boxes[{x, y, w, h, cls, label}]}, problem {message, hint}</code> <span class="new5">v5</span></td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/datasets/{id}/sample.jpg</td><td>none</td><td>a 480 px JPEG, made on the first request; 404 if the dataset has no labelled image <span class="new5">v5</span></td><td>Studies, Study, New study, Agent</td></tr>
+    <tr><td class="ep"><span class="verb get">GET</span>/studies/{id}</td><td>none</td><td><code>study, dataset</code> (as above), <code>runs[{id, name, model, state, state_text, epochs_done, epochs, error, diagnosis {kind, message, hint}, retried_as}]</code>, <code>leaderboard[], goal, phase {text, tone}, failure_groups[{kind, message, hint, run_ids[], retryable}]</code> <span class="new5">v5</span></td><td>Study</td></tr>
+    <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/retry</td><td><code>{run_ids?: [int]}</code>; leave it out to retry every failed run</td><td><code>{created: [{id, name, model}]}</code>; 400 "no failed runs to retry" <span class="new5">v5 in this page</span></td><td>Study, Run</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/repair-dataset</td><td><code>{strategy: "split_train" | "use_test"}</code></td><td><code>{dataset_id, status}</code></td><td>Study</td></tr>
     <tr><td class="ep"><span class="verb post">POST</span>/studies/{id}/cancel</td><td>none</td><td><code>{cancelled}</code></td><td>Study</td></tr>
     <tr><td class="ep"><span class="verb get">GET</span>/training/models</td><td>none</td><td><code>engines[{name, models[]}]</code></td><td>Add experiments</td></tr>
@@ -325,16 +370,17 @@ html { scroll-behavior: smooth }
 </section>
 
 <section id="states">
-  <h2>Status badges</h2>
-  <p>Every status the server sends, and how the app shows it. Use the same badge everywhere the status appears.</p>
+  <h2>Status words</h2>
+  <p>The app says what is happening in plain words, the same words as the web app. Prefer the server's text fields (<code>state_text</code>, <code>status_text</code>, <code>phase.text</code>), so both always agree. The table is for drawing them before the server answers and for tests. The dot colour comes from the tone: <span class="ph t-ok">ok</span> <span class="ph t-run">run</span> <span class="ph t-wait">wait</span> <span class="ph t-bad">bad</span> <span class="ph t-off">off</span>.</p>
   <div class="tbl"><table>
-    <tr><th>Object</th><th>Status and badge</th><th>Final?</th></tr>
-    <tr><td>Dataset</td><td><span class="pill p-wait">pending</span> <span class="pill p-cob">fetching</span> <span class="pill p-cob">validating</span> <span class="pill p-ok">ready</span> <span class="pill p-bad">failed</span></td><td>ready, failed</td></tr>
-    <tr><td>Study</td><td><span class="pill p-wait">pending</span> <span class="pill p-cob">running</span> <span class="pill p-ok">done</span> <span class="pill p-bad">failed</span></td><td>done, failed</td></tr>
-    <tr><td>Run</td><td><span class="pill p-wait">queued #2</span> <span class="pill p-wait">submitted</span> <span class="pill p-cob">running 14/50</span> <span class="pill p-ok">succeeded</span> <span class="pill p-bad">failed</span> <span class="pill p-wait">cancelled</span></td><td>succeeded, failed, cancelled</td></tr>
+    <tr><th>Object</th><th>Server value → words (tone)</th><th>Final?</th></tr>
+    <tr><td>Run</td><td><code>queued</code> → <span class="ph t-wait">Waiting, #2 in line</span> · <code>submitted</code> → <span class="ph t-wait">Starting</span> · <code>running</code> → <span class="ph t-run">Training, 14 of 50 epochs</span> · <code>succeeded</code> → <span class="ph t-ok">Finished</span> · <code>failed</code> → <span class="ph t-bad">Failed</span> · <code>cancelled</code> → <span class="ph t-off">Cancelled</span></td><td>Finished, Failed, Cancelled</td></tr>
+    <tr><td>Dataset</td><td><code>pending</code>, <code>fetching</code> → <span class="ph t-wait">Downloading</span> · <code>validating</code> → <span class="ph t-wait">Checking</span> · <code>ready</code> → <span class="ph t-ok">Ready</span> · <code>failed</code> → <span class="ph t-bad">Needs attention</span></td><td>Ready, Needs attention</td></tr>
+    <tr><td>Study (<code>phase</code>)</td><td><span class="ph t-bad">Dataset needs attention</span> · <span class="ph t-wait">Preparing dataset</span> · <span class="ph t-run">Training</span> · <span class="ph t-wait">Waiting for the GPU</span> · <span class="ph t-run">Plan ready to review</span> · <span class="ph t-wait">Drafting experiments</span> · <span class="ph t-off">No experiments yet</span> · <span class="ph t-ok">Finished</span> · <span class="ph t-bad">Failed</span></td><td>computed by the server; use <code>phase</code> as sent</td></tr>
+    <tr><td>Goal</td><td><code>waiting_for_dataset</code> → Downloading the dataset · <code>planning</code> → Drafting experiments · <code>ready</code> → Plan ready to review · <code>queued</code> → Queued · <code>failed</code> → Failed</td><td>queued, failed</td></tr>
     <tr><td>Generated model</td><td><span class="pill p-cob">writing code</span> <span class="pill p-cob">smoke test</span> <span class="pill p-box">needs your review</span> <span class="pill p-ok">approved</span> <span class="pill p-wait">rejected</span> <span class="pill p-bad">failed</span></td><td>approved, rejected, failed</td></tr>
   </table></div>
-  <p class="small">The server sends the generated-model statuses as <code>generating</code>, <code>smoke_test</code> and <code>awaiting_approval</code>. Show them with the plain labels above. For a queued run, show its place from the leaderboard's <code>queue_position</code>.</p>
+  <p class="small">The server sends the generated-model statuses as <code>generating</code>, <code>smoke_test</code> and <code>awaiting_approval</code>. Show them with the plain labels above. For a waiting run, add its place in line from the leaderboard's <code>queue_position</code>. The study's own <code>status</code> field (pending, running, done) is still sent but no longer shown: use <code>phase</code>.</p>
 </section>
 
 <section id="screens">
@@ -379,50 +425,64 @@ html { scroll-behavior: smooth }
   <div class="screen" id="s-studies">
     <div class="phone"><div class="scr">
       <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
-      <div class="bar"><span class="t">Studies</span><span class="ic" aria-hidden="true">⚙</span></div>
+      <div class="bar"><span class="t">Studies</span><span class="ic" aria-hidden="true">＋</span><span class="ic" aria-hidden="true">⚙</span></div>
       <div class="body">
-        <div class="banner p-wait">GPU: 1 of 1 free</div>
-        <div class="card"><div class="top"><span class="nm">drones</span><span class="pill p-cob">running</span></div><div class="sub">4 runs · dataset 12</div></div>
-        <div class="card"><div class="top"><span class="nm">helmet-check</span><span class="pill p-ok">done</span></div><div class="sub">6 runs · dataset 9</div></div>
-        <div class="card"><div class="top"><span class="nm">pcb-defects</span><span class="pill p-bad">failed</span></div><div class="sub">2 runs · dataset 7</div></div>
-        <div class="card"><div class="top"><span class="nm">parking-lot</span><span class="pill p-wait">pending</span></div><div class="sub">0 runs · dataset 14</div></div>
+        <div class="small" style="font-size:11.5px"><span class="ph t-ok">GPU free</span></div>
+        <div class="card row-pic"><div class="pic sm"><div class="scene"></div><div class="bx" style="left:40%;top:18%;width:22%;height:16%"></div></div><div class="card-t"><div class="nm">goal-demo-drones</div><div class="sub">drone-ovp18 v5</div><span class="ph t-run">Plan ready to review</span></div></div>
+        <div class="card row-pic"><div class="pic sm"><div class="scene" style="background:linear-gradient(180deg,#B9A27A,#7E6A45)"></div><div class="bx" style="--k:#00c2ff;left:20%;top:30%;width:45%;height:50%"></div></div><div class="card-t"><div class="nm">wildlife</div><div class="sub">African-wildlife · 32 experiments · best 0.848</div><span class="ph t-ok">Finished</span></div></div>
+        <div class="card row-pic"><div class="pic sm"><div class="scene" style="background:#3A4256"></div></div><div class="card-t"><div class="nm">plates</div><div class="sub">license-plate-detection</div><span class="ph t-bad">Dataset needs attention</span></div></div>
+        <div class="card row-pic"><div class="pic sm"><div class="scene" style="background:linear-gradient(180deg,#8A9AA8,#55606A)"></div><div class="bx" style="--k:#ff4fa0;left:30%;top:40%;width:30%;height:30%"></div></div><div class="card-t"><div class="nm">military</div><div class="sub">military v2396 · 5 experiments · best 0.693</div><span class="ph t-wait">Waiting for the GPU</span></div></div>
       </div>
-      <span class="fab">What do you want to detect?</span>
+      <div class="bnav"><span>Agent</span><span class="on">Studies</span></div>
     </div></div>
     <div class="spec">
       <h3>Studies</h3>
-      <p class="why">Home screen. One card per study, newest first. <span class="verb get">GET</span><code>/studies</code>, with the GPU line from <code>/healthz</code> <code>capacity</code>.</p>
+      <p class="why">One row per study, newest first, from <span class="verb get">GET</span><code>/studies</code>. The GPU line comes from <code>/healthz</code> <code>capacity</code>: "GPU free", "GPU busy", or "Scheduler problem" when <code>scheduler_error</code> is set.</p>
+      <h4>Each row shows <span class="new5">v5</span></h4>
+      <p>The picture (<code>sample_image</code>, square-cropped, 54 dp), the study <code>name</code>, then <code>dataset_name</code> with the experiment count (<code>runs</code>) and "best 0.848" from <code>best_map50_95</code> when there is one, then <code>phase.text</code> with its tone's dot. No picture: a dark square.</p>
       <h4>Buttons</h4>
       <div class="tbl"><table>
         <tr><th>Label</th><th>Does</th></tr>
-        <tr><td>What do you want to detect? (primary)</td><td>Opens Start from a goal.</td></tr>
-        <tr><td>New study from a link (overflow menu)</td><td>Opens New study, for people who already have a dataset link.</td></tr>
-        <tr><td>Tap a card</td><td>Opens that study.</td></tr>
+        <tr><td>Agent (bottom tab) <span class="new5">v5</span></td><td>Opens Agent: the main way to start. It replaces v4's "What do you want to detect?" button on this screen.</td></tr>
+        <tr><td>＋ New study from a link</td><td>Opens New study, for people who already have a dataset link.</td></tr>
+        <tr><td>Tap a row</td><td>Opens that study.</td></tr>
         <tr><td>Settings (gear)</td><td>Opens Server.</td></tr>
         <tr><td>Pull to refresh</td><td>Reloads the list and the GPU line.</td></tr>
       </table></div>
       <h4>Empty</h4>
-      <p>"No studies yet. A study is one dataset and the models you train on it." with a <b>Create your first study</b> button.</p>
+      <p>"No studies yet. Tell the agent what you want to detect, or add a dataset link." with <b>Open the agent</b> and <b>New study from a link</b>.</p>
     </div>
   </div>
 
-  <!-- START FROM A GOAL -->
+  <!-- AGENT -->
   <div class="screen" id="s-goal">
     <div class="phone"><div class="scr">
       <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
-      <div class="bar"><span class="ic" aria-hidden="true">✕</span><span class="t">Start from a goal</span></div>
+      <div class="bar"><span class="t">Agent</span></div>
       <div class="body">
-        <div><div class="lab">What do you want to detect?</div><div class="in">potholes on roads from a dashcam</div></div>
-        <div class="hint">Searched pothole, road damage · looking for pothole</div>
-        <div class="card"><div class="top"><span class="nm">Road Damage</span><span class="pill p-ok">Roboflow</span></div><div class="sub">3,321 images · CC BY 4.0 · pothole, cracking +2</div><div class="sub">Includes a pothole class and 3,321 images.</div></div>
-        <div class="card"><div class="top"><span class="nm">EDK-Earth/global-potholes</span><span class="pill p-cob">Hugging Face</span></div><div class="sub">10,000+ images · cc-by-4.0 · parquet</div></div>
-        <div class="card" style="opacity:.55"><div class="top"><span class="nm">c/gated-potholes</span><span class="pill p-wait">can't read</span></div><div class="sub">gated</div></div>
+        <div class="trail"><span class="done">Describe</span><span class="on">Pick a dataset</span><span>Review the plan</span></div>
+        <div class="ask-big">spot drones flying in the sky</div>
+        <div class="hint">Looking for: drone, uav</div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="pic" style="border-radius:0"><div class="scene"></div><div class="bx" style="left:38%;top:22%;width:20%;height:14%"><b>drone</b></div><div class="bx" style="left:70%;top:12%;width:12%;height:9%"></div></div>
+          <div style="padding:8px 10px"><div class="top"><span class="nm">drone-ovp18</span><span class="pill p-ok">Roboflow</span></div><div class="sub">1,121 images · CC BY 4.0 · drone, UAV +3</div><div class="sub">Has a drone class and 1,121 labelled images.</div></div>
+        </div>
         <div class="foot"><span class="btn pri">Use this dataset</span></div>
       </div>
+      <div class="bnav"><span class="on">Agent</span><span>Studies</span></div>
     </div></div>
     <div class="spec">
-      <h3>Start from a goal</h3>
-      <p class="why">The main way to start. The person says what to find; the server searches Hugging Face and Roboflow Universe and ranks object detection datasets. Nothing downloads until they pick one.</p>
+      <h3>Agent <span class="new5">v5</span></h3>
+      <p class="why">A tab of its own and the main way to start. The person says in a sentence what to detect. The server searches Hugging Face and Roboflow Universe, ranks object detection datasets and shows each as a picture with its boxes. Nothing downloads until they pick one. Then a study is created and the agent drafts an experiment plan for them to review.</p>
+      <h4>Layout, top to bottom</h4>
+      <div class="tbl"><table>
+        <tr><th>Part</th><th>Shows</th></tr>
+        <tr><td>Step trail</td><td>Describe → Pick a dataset → Review the plan. Before a search the first step is current; with results, the second. "Review the plan" belongs to the study's Goal card, so the trail ends when a dataset is picked.</td></tr>
+        <tr><td>Prompt</td><td>A large text field, set as a headline, that grows with the text, placeholder "Find a dataset to detect…". It keeps the last goal when you come back to the tab.</td></tr>
+        <tr><td>Looking for</td><td><code>wanted_classes</code> joined: "Looking for: drone, uav". <code>notes[]</code> (for example "Roboflow didn't answer") as quiet lines under the results.</td></tr>
+        <tr><td>Results</td><td>Image cards, one per candidate (below).</td></tr>
+        <tr><td>Your goals</td><td>Under the prompt when no search is showing. <span class="verb get">GET</span><code>/goals?limit=8</code>: each row has <code>sample_image</code> (or a dark square), the <code>goal</code> text, <code>study_name</code>, and <code>status_text</code> with its dot. Tap a row to open the study. Refresh every 5 s while any goal is <code>waiting_for_dataset</code> or <code>planning</code> and the tab is visible.</td></tr>
+      </table></div>
       <h4>Fields</h4>
       <div class="tbl"><table>
         <tr><th>Field</th><th>Sends</th><th>Rule</th></tr>
@@ -433,14 +493,14 @@ html { scroll-behavior: smooth }
       <h4>Buttons</h4>
       <div class="tbl"><table>
         <tr><th>Label</th><th>Does</th></tr>
-        <tr><td>Find datasets</td><td><span class="verb post">POST</span><code>/datasets/search</code>. Show "Searching Hugging Face and Roboflow…" and disable the button. Show <code>notes[]</code> under the results. A 400 goes under the field.</td></tr>
+        <tr><td>Find datasets (keyboard action or button)</td><td><span class="verb post">POST</span><code>/datasets/search</code>. Show "Searching Hugging Face and Roboflow…" and disable the button. Show <code>notes[]</code> under the results. A 400 goes under the field.</td></tr>
         <tr><td>Tap a result</td><td>Expands it: all class chips, <code>why</code>, and "Open source page" (<code>page_url</code> in the browser).</td></tr>
         <tr><td>Use this dataset</td><td>Only on results with <code>supported: true</code>. <span class="verb post">POST</span><code>/studies/from-goal</code> with the whole candidate object, then opens the new study.</td></tr>
       </table></div>
       <h4>Each result shows</h4>
       <p>An image card first: <code>preview.image</code> with <code>preview.overlay</code> stacked on it (Roboflow draws its own boxes), or with <code>preview.boxes</code> drawn as outlines (fractions of the image, coloured by <code>cls % 5</code>, first box of each label tagged). Then title, source, image count (Hugging Face counts are a lower bound: show "10,000+"), license (or "no license given"), up to 6 class chips, and <code>why</code>. Results with <code>supported: false</code> are greyed out with "AutoMl can't read this one" and no button. All of it is third-party text: render it as plain text.</p>
       <h4>Goal card on the Study screen</h4>
-      <p>When <code>GET /studies/{id}</code> has a <code>goal</code>, show it above the runs. <code>waiting_for_dataset</code>: "Downloading the dataset. A plan is drafted when it's ready." <code>planning</code>: "Drafting an experiment plan…". <code>ready</code>: <code>plan.summary</code>, one row per model (model · epochs · image size · batch), and <b>Queue these experiments</b> (<span class="verb post">POST</span><code>/goal/queue</code>) plus <b>Draft another plan</b> (<span class="verb post">POST</span><code>/goal/plan</code>). <code>queued</code>: "Queued", nothing else. <code>failed</code>: <code>error</code> and <b>Try again</b> (<code>/goal/plan</code>), unless the dataset itself failed.</p>
+      <p>When <code>GET /studies/{id}</code> has a <code>goal</code>, show it above the runs. <code>waiting_for_dataset</code>: "Downloading the dataset. A plan is drafted when it's ready." <code>planning</code>: "Drafting an experiment plan…". <code>ready</code>: <code>plan.summary</code>, then the plan as a table with columns Model, Epochs, Image size, Batch <span class="new5">v5</span>, and <b>Queue these experiments</b> (<span class="verb post">POST</span><code>/goal/queue</code>) plus <b>Draft another plan</b> (<span class="verb post">POST</span><code>/goal/plan</code>). <code>queued</code>: "Queued", nothing else. <code>failed</code>: <code>error</code> and <b>Try again</b> (<code>/goal/plan</code>), unless the dataset itself failed. Under the table, say where the dataset came from: "Dataset picked by the agent: <i>title</i>, licensed <i>license</i>" from <code>candidate</code>. The summary may end with "Batch for rtdetr-l.pt lowered from 16 to 2 to fit the GPU": show it as written.</p>
     </div>
   </div>
 
@@ -451,7 +511,7 @@ html { scroll-behavior: smooth }
       <div class="bar"><span class="ic" aria-hidden="true">✕</span><span class="t">New study</span></div>
       <div class="body">
         <div><div class="lab">Study name</div><div class="in">drones</div></div>
-        <div><div class="lab">Dataset</div><div class="seg"><span class="on">Add a link</span><span>Use one I added</span></div></div>
+        <div><div class="lab">Dataset</div><div class="seg"><span class="on">Paste a link</span><span>Use one I added</span></div></div>
         <div><div class="lab">Dataset link</div><div class="in">https://universe.roboflow.com/…/drone-detection/3</div><div class="hint">A zip URL, Roboflow, Hugging Face or Google Drive link</div></div>
         <div><div class="lab">Source</div><div class="in sel">Detect from link</div></div>
         <div class="foot"><span class="btn pri">Create study</span></div>
@@ -465,9 +525,9 @@ html { scroll-behavior: smooth }
         <tr><th>Field</th><th>Sends</th><th>Rule</th></tr>
         <tr><td>Study name</td><td><code>name</code></td><td>Required.</td></tr>
         <tr><td>Dataset (segmented)</td><td>chooses the field below</td><td>Exactly one: a new link or an existing dataset.</td></tr>
-        <tr><td>Dataset link</td><td><code>dataset.url</code></td><td>Required for "Add a link". Must be a URL.</td></tr>
+        <tr><td>Dataset link</td><td><code>dataset.url</code></td><td>Required for "Paste a link". Must be a URL.</td></tr>
         <tr><td>Source</td><td><code>dataset.source</code></td><td><code>auto</code> (Detect from link), <code>http</code>, <code>roboflow</code>, <code>huggingface</code>, <code>gdrive</code>.</td></tr>
-        <tr><td>Existing dataset (picker)</td><td><code>dataset_id</code></td><td>From <code>GET /datasets</code>. List only <code>ready</code> ones, labelled with their link and class count.</td></tr>
+        <tr><td>Existing dataset (picture tiles) <span class="new5">v5</span></td><td><code>dataset_id</code></td><td>From <code>GET /datasets</code>, only <code>status: ready</code>. A two-column grid of tiles: the <code>sample</code> picture with its boxes, <code>name</code>, and "3 classes · 1,121 images" from <code>n_classes</code> and the image count in <code>stats</code>. Tapping a tile selects it (a 2 dp outline in the accent colour and a check). No ready datasets: hide this option.</td></tr>
       </table></div>
       <h4>Buttons</h4>
       <div class="tbl"><table>
@@ -482,22 +542,22 @@ html { scroll-behavior: smooth }
   <div class="screen" id="s-study">
     <div class="phone"><div class="scr">
       <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
-      <div class="bar"><span class="ic" aria-hidden="true">‹</span><span class="t">drones</span><span class="ic" aria-hidden="true">⋮</span></div>
+      <div class="bar"><span class="ic" aria-hidden="true">‹</span><span class="t">wildlife</span><span class="ic" aria-hidden="true">⋮</span></div>
       <div class="body">
-        <div class="card"><div class="top"><span class="nm">Dataset 12</span><span class="pill p-ok">ready</span></div><div class="sub">1 class: drone · 1,240 train · 310 val images</div></div>
-        <div class="tabs"><span class="on">Leaderboard</span><span>Runs</span><span>Models</span></div>
+        <span class="ph t-ok">Finished</span>
+        <div class="card row-pic"><div class="pic sm"><div class="scene" style="background:linear-gradient(180deg,#B9A27A,#7E6A45)"></div><div class="bx" style="--k:#00c2ff;left:20%;top:30%;width:45%;height:50%"></div></div><div class="card-t"><div class="nm">African-wildlife</div><div class="sub">4 classes: buffalo, elephant, rhino, zebra · 1,052 train · 225 val</div></div></div>
+        <div style="font-size:12px"><b>yolo11m</b> is most accurate at <b>0.848</b> mAP50-95. <b>yolo11n</b> gets 0.801 for 6.5 GFLOPs.</div>
         <div class="lb">
-          <span class="r">1</span><div class="m"><b>rtdetr-l</b><div class="meter"><i style="width:71%"></i></div></div><span class="v">0.712</span>
-          <span class="r">2</span><div class="m"><b>yolo11s</b><div class="meter"><i style="width:66%"></i></div></div><span class="v">0.658</span>
-          <span class="r">3</span><div class="m"><b>yolo11n</b><div class="meter"><i style="width:59%"></i></div></div><span class="v">0.594</span>
-          <span class="r">–</span><div class="m"><b>fasterrcnn_mobilenet…</b><span class="pill p-cob">running 14/50</span></div><span class="v">–</span>
+          <span class="r">1</span><div class="m"><b>yolo11m</b><div class="meter"><i style="width:100%"></i></div></div><span class="v">0.848</span>
+          <span class="r">2</span><div class="m"><b>rtdetr-l</b><div class="meter"><i style="width:96%"></i></div></div><span class="v">0.814</span>
+          <span class="r">3</span><div class="m"><b>yolo11n</b><div class="meter"><i style="width:94%"></i></div></div><span class="v">0.801</span>
         </div>
-        <div class="small" style="font-size:11px;color:var(--ink-2)">mAP50-95 on val</div>
-        <div class="foot">
-          <span class="btn pri">Add experiments</span>
-          <div class="btns"><span class="btn sec">Plan with assistant</span><span class="btn sec">Ask</span></div>
-        </div>
+        <div style="font:700 13px var(--display)">Didn't finish</div>
+        <div class="fail"><b>10 runs:</b> the GPU quota was full at submission.<div class="sub" style="color:var(--ink-2);font-size:11px">Retry once it has finished.</div><span class="btn sec" style="margin-top:6px;padding:6px">Retry these 10</span></div>
+        <div class="sub" style="color:var(--ink-2);font-size:11.5px">2 cancelled runs ▸</div>
+        <div class="foot"><div class="btns"><span class="btn pri">Add experiments</span><span class="btn sec">Ask</span></div></div>
       </div>
+      <div class="bnav"><span>Agent</span><span class="on">Studies</span></div>
     </div></div>
     <div class="spec">
       <h3>Study</h3>
@@ -505,10 +565,14 @@ html { scroll-behavior: smooth }
       <h4>Sections</h4>
       <div class="tbl"><table>
         <tr><th>Part</th><th>Shows</th></tr>
-        <tr><td>Dataset card</td><td>Status, classes, image counts from <code>dataset.stats</code>. While fetching, poll <code>/datasets/{id}</code> every 3 s.</td></tr>
-        <tr><td>Leaderboard tab</td><td>Ranked by <code>map50_95</code>. Tap a row for its Run. A sort menu offers mAP, mAP per GFLOP and training minutes.</td></tr>
-        <tr><td>Runs tab</td><td>Every run with its state badge and <code>epochs_done</code>.</td></tr>
-        <tr><td>Models tab</td><td>Models the coding agent wrote for this study, with their status, from <code>GET /studies/{id}/adapters</code>.</td></tr>
+        <tr><td>Header <span class="new5">v5</span></td><td>Study name in the bar, <code>phase.text</code> with its dot under it.</td></tr>
+        <tr><td>Dataset card</td><td>The <code>dataset.sample</code> picture with its boxes, <code>dataset.name</code>, class names with their colour swatches (<code>cls % 5</code>), and image counts from <code>dataset.stats</code>. Failed: <code>dataset.problem.message</code> and <code>.hint</code>. While downloading, poll <code>/datasets/{id}</code> every 3 s.</td></tr>
+        <tr><td>Goal card</td><td>Only when <code>goal</code> isn't null. See <a href="#s-goal">Agent</a>.</td></tr>
+        <tr><td>Results <span class="new5">v5</span></td><td>Only once a run has finished. One line first: "<b>yolo11m</b> is most accurate at 0.848 mAP50-95", plus, when a cheaper run is on the frontier, "<b>yolo11n</b> gets 0.801 for 6.5 GFLOPs, the most accuracy per unit of compute" (highest <code>map_per_gflop</code>). Then the leaderboard of finished runs, ranked by <code>map50_95</code>, with a bar relative to the best. Tap a row for its Run. A sort menu offers mAP, mAP per GFLOP and training minutes.</td></tr>
+        <tr><td>In progress <span class="new5">v5</span></td><td>Only runs whose state is queued, submitted or running: name, <code>state_text</code> ("Waiting, #2 in line" from the leaderboard's <code>queue_position</code>), a progress bar of <code>epochs_done</code> of <code>epochs</code>, and Cancel.</td></tr>
+        <tr><td>Didn't finish <span class="new5">v5</span></td><td>One block per entry in <code>failure_groups</code>, biggest first: "<b>10 runs:</b> <i>message</i>." with <code>hint</code> under it, the run names as links (from <code>run_ids</code>), and <b>Retry these 10</b> (or <b>Retry this run</b>) when <code>retryable</code>. Runs already retried aren't in any group.</td></tr>
+        <tr><td>Cancelled <span class="new5">v5</span></td><td>One collapsed line, "2 cancelled runs", that expands to their names.</td></tr>
+        <tr><td>Models tab</td><td>Models the coding agent wrote for this study, with their status, from <code>GET /studies/{id}/adapters</code>. In v5 it moves under ⋮ Models.</td></tr>
       </table></div>
       <h4>Buttons</h4>
       <div class="tbl"><table>
@@ -518,12 +582,13 @@ html { scroll-behavior: smooth }
         <tr><td>Ask</td><td>Opens Ask. Hidden the same way.</td></tr>
         <tr><td>⋮ Compare two runs</td><td>Pick two rows, then <code>GET /studies/{id}/compare?a=&amp;b=</code>.</td></tr>
         <tr><td>⋮ Request a model</td><td>Opens Request a model.</td></tr>
+        <tr><td>Retry these N <span class="new5">v5</span></td><td><span class="verb post">POST</span><code>/studies/{id}/retry</code> with <code>{"run_ids": group.run_ids}</code>. No confirmation needed: it only queues copies. Then refresh. A 400 means they were already retried: refresh.</td></tr>
         <tr><td>⋮ Cancel all runs</td><td>Confirmation sheet: "Cancel 2 queued and 1 running run? Finished runs are kept." Then <span class="verb post">POST</span><code>/studies/{id}/cancel</code>.</td></tr>
       </table></div>
       <h4>Dataset has no validation split</h4>
       <p>When the dataset fails for that reason, show a card with two buttons. <b>Split train into train and val</b> sends <code>{"strategy": "split_train"}</code>. <b>Use the test split as val</b> sends <code>{"strategy": "use_test"}</code>. Both go to <span class="verb post">POST</span><code>/studies/{id}/repair-dataset</code>.</p>
       <h4>Empty</h4>
-      <p>"No experiments yet. Add a model to train on this dataset."</p>
+      <p>Dataset ready: "No experiments yet. Add one below, or queue the drafted plan above." Dataset not ready: "No experiments yet. They can be added once the dataset is ready."</p>
     </div>
   </div>
 
@@ -613,7 +678,7 @@ html { scroll-behavior: smooth }
       <div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
       <div class="bar"><span class="ic" aria-hidden="true">‹</span><span class="t">fasterrcnn_mobilenet_v3…</span></div>
       <div class="body">
-        <div class="top" style="display:flex;justify-content:space-between;align-items:center"><span class="pill p-cob">running 14/50</span><span class="sub" style="color:var(--ink-2);font-size:11.5px">mAP50-95 0.41</span></div>
+        <div class="top" style="display:flex;justify-content:space-between;align-items:center"><span class="ph t-run">Training, 14 of 50 epochs</span><span class="sub" style="color:var(--ink-2);font-size:11.5px">mAP50-95 0.41</span></div>
         <div class="tabs"><span class="on">Curves</span><span>Logs</span><span>Classes</span><span>Plots</span></div>
         <div class="chart">
           <svg viewBox="0 0 260 120" role="img" aria-label="Example loss falling and mAP rising over 14 epochs">
@@ -652,6 +717,7 @@ val  mAP50 0.734  mAP50-95 0.412</div>
       <div class="tbl"><table>
         <tr><th>Label</th><th>Does</th></tr>
         <tr><td>Download best weights</td><td><span class="verb get">GET</span><code>/runs/{id}/weights</code> through Android DownloadManager to Downloads, saved as <code>{name}-best.pt</code>. Disabled until a best checkpoint exists.</td></tr>
+        <tr><td>Retry this run <span class="new5">v5</span></td><td>Only when the run failed and its <code>retried_as</code> (in the study's <code>runs[]</code>, or <code>config.retried_as</code> here) is null. <span class="verb post">POST</span><code>/studies/{study_id}/retry</code> with <code>{"run_ids": [id]}</code>, then open the new run. When <code>retried_as</code> is set, show <b>See the retry</b> instead, which opens that run.</td></tr>
         <tr><td>Cancel run</td><td>Only while queued, submitted or running. Confirmation: "Cancel this run? Training stops and the epochs done so far are kept." Then <span class="verb post">POST</span><code>/runs/{id}/cancel</code>. A 409 means it already finished: refresh.</td></tr>
       </table></div>
       <h4>When it fails</h4>
@@ -798,8 +864,9 @@ val  mAP50 0.734  mAP50-95 0.412</div>
     <li><div><b>Forms</b><span>New study, Add experiments, cancel buttons with confirmation sheets, 400 and 422 error mapping.</span></div></li>
     <li><div><b>Server login and HTTPS</b><span>Token auth and roles on the API, a TLS reverse proxy. Then the real Connect screen.</span></div></li>
     <li><div><b>Assistant screens</b><span>Plan with assistant and Ask.</span></div></li>
-    <li><div><b>Start from a goal</b><span>The goal screen, the candidate list and the Goal card on Study. Make it the Studies screen's primary button.</span></div></li>
+    <li><div><b>Start from a goal</b><span>The goal screen, the candidate list and the Goal card on Study. In v5 this becomes the Agent tab.</span></div></li>
     <li><div><b>Coding agent screens</b><span>Request a model, Review a model, the Models tab. Approve only after roles exist.</span></div></li>
+    <li><div><b>Catch up to v5</b><span>For an app built to v4: the changes in <a href="#v5">What changed in v5</a>, in that order. Plain words first (they touch every screen), then the Agent tab, pictures, the Study screen's new order with Retry, and the New study tiles.</span></div></li>
     <li><div><b>Notifications</b><span>Server sends FCM on run finished, run failed and model needs review. Tapping one opens that screen.</span></div></li>
   </ol>
 </section>
@@ -814,6 +881,7 @@ val  mAP50 0.734  mAP50-95 0.412</div>
     <tr><td><span class="pill p-ok">done</span> <code>POST /datasets/search</code>, <code>POST /studies/from-goal</code>, <code>/studies/{id}/goal</code></td><td>Find a dataset from a goal, create the study, draft a plan to review.</td><td>none</td></tr>
     <tr><td><span class="pill p-ok">done</span> <code>GET /studies/{id}/adapters</code></td><td>Lists a study's generated models for the Models tab.</td><td>none</td></tr>
     <tr><td><code>POST /devices</code> and FCM sends on status changes</td><td>Training and model review take minutes to hours. People shouldn't have to keep the app open.</td><td>Step 7</td></tr>
+    <tr><td><span class="pill p-ok">done</span> <code>GET /goals</code>, <code>phase</code>, <code>failure_groups</code>, run <code>diagnosis</code> and <code>retried_as</code>, dataset <code>sample</code> and <code>problem</code>, <code>POST /studies/{id}/retry</code></td><td>Everything the v5 screens need.</td><td>none</td></tr>
     <tr><td>Add <code>queue_position</code> and <code>updated_at</code> to <code>GET /studies/{id}</code> runs</td><td>Lets the app show "queued #2" and refresh only what changed.</td><td>Nice to have</td></tr>
     <tr><td>A <code>/api/v1</code> prefix</td><td>Lets the server change later without breaking app versions already installed.</td><td>Before the first release</td></tr>
   </table></div>
