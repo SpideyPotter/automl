@@ -1,25 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Report · {{ rep.study_name }} · AutoMl{% endblock %}
 {% block body %}
-<div class="breadcrumb">
-  <a href="/">Studies</a> / <a href="/studies/{{ rep.study_id }}/view">{{ rep.study_name }}</a> / report
-</div>
-
-<div class="page-header"><div>
-  <h1 class="page-title">Study report</h1>
-  <p class="page-description">{{ rep.study_name }}</p>
-</div></div>
-{% set headline = rep.of('headline') %}
-{% if headline %}
-<div class="panel">
-  {% for f in headline %}
-    <div style="font-size:17px;font-weight:600">{{ f.title }}</div>
-    <div class="dim" style="margin-top:4px">{{ f.detail }}</div>
-  {% endfor %}
-  <div class="dim sm" style="margin-top:10px">
-    Every figure below is read from the database and the run files — nothing is generated prose.
+{% from "_sample.html" import frame %}
+<div class="study-head">
+  <div class="study-head-main">
+    <p class="study-kicker"><a href="/studies/{{ rep.study_id }}/view">{{ rep.study_name }}</a></p>
+    <h1 class="page-title">Report</h1>
   </div>
 </div>
+{% set headline = rep.of('headline') %}
+{% if headline %}
+<section class="panel report-headline">
+  {% for f in headline %}
+  <p class="report-verdict">{{ f.title }}</p>
+  <p class="dim" style="margin:4px 0 0">{{ f.detail }}</p>
+  {% endfor %}
+  {% set chart = tradeoff_chart(rep.leaderboard) %}
+  {% if chart %}
+  <figure class="tradeoff" style="margin-top:24px">
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
+         aria-label="mAP50-95 against GFLOPs for the finished runs">
+      {% for tk in chart.y_ticks %}
+      <line class="grid" x1="{{ chart.plot.l }}" x2="{{ chart.plot.r }}" y1="{{ tk.y }}" y2="{{ tk.y }}"/>
+      <text class="tick" x="{{ chart.plot.l - 8 }}" y="{{ tk.y + 4 }}" text-anchor="end">{{ tk.label }}</text>
+      {% endfor %}
+      {% for tk in chart.x_ticks %}
+      <text class="tick" x="{{ tk.x }}" y="{{ chart.plot.b + 18 }}" text-anchor="middle">{{ tk.label }}</text>
+      {% endfor %}
+      <text class="axis" x="{{ chart.plot.r }}" y="{{ chart.height - 2 }}" text-anchor="end">GFLOPs per image (log scale)</text>
+      <text class="axis" x="{{ chart.plot.l }}" y="{{ chart.plot.t - 4 }}">mAP50-95</text>
+      <polyline class="front" points="{{ chart.frontier }}"/>
+      {% for pt in chart.points %}
+      <a href="/runs/{{ pt.run_id }}/view"><circle class="pt{% if pt.front %} on-front{% endif %}" cx="{{ pt.x }}" cy="{{ pt.y }}" r="{{ 6 if pt.front else 4.5 }}">
+        <title>{{ pt.name }}: {{ '%.4f'|format(pt.map) }} mAP50-95, {{ pt.gflops }} GFLOPs</title></circle></a>
+      {% endfor %}
+      {% for l in chart.labels %}<text class="pt-label" x="{{ l.x + 9 }}" y="{{ l.y - 8 }}">{{ l.name }}</text>{% endfor %}
+    </svg>
+    <figcaption class="dim sm">The line joins runs no other run beats on both accuracy and compute.</figcaption>
+  </figure>
+  {% endif %}
+  <p class="dim sm" style="margin:12px 0 0">Every figure on this page is read from the database and the run files. None of it is written by the assistant.</p>
+</section>
 {% endif %}
 
 {% set findings = rep.of('finding') %}
@@ -62,23 +83,23 @@
 <div class="panel">
   <h2>Experiments</h2>
   <div style="overflow-x:auto">
-  <table>
-    <tr><th>Run</th><th>Model</th><th class="num">mAP50-95</th><th class="num">mAP/GFLOP</th>
-        <th class="num">GFLOPs</th><th class="num">Epochs</th><th>Curve</th></tr>
+  <table class="board">
+    <thead><tr><th>Run</th><th>Model</th><th class="num">mAP50-95</th><th class="num">mAP/GFLOP</th>
+        <th class="num">GFLOPs</th><th class="num">Epochs</th><th>Learning curve</th></tr></thead>
+    <tbody>
     {% for row in rep.leaderboard %}
     {% set c = rep.convergence.get(row.run_id) %}
     <tr>
-      <td><a href="/runs/{{ row.run_id }}/view">{{ row.name }}</a></td>
-      <td class="dim">{{ row.model }}</td>
-      <td class="num"><b>{{ '%.4f'|format(row.map50_95) }}</b></td>
-      <td class="num">{{ '%.4f'|format(row.map_per_gflop) if row.map_per_gflop else '—' }}</td>
-      <td class="num">{{ row.gflops or '—' }}</td>
-      <td class="num">{{ row.epochs_done }}</td>
-      <td class="sm">
-        {% if c %}<span class="verdict v-{{ c.verdict }}">{{ c.verdict.replace('_', ' ') }}</span>{% endif %}
-      </td>
+      <td data-label="Run"><a href="/runs/{{ row.run_id }}/view">{{ row.name }}</a></td>
+      <td data-label="Model" class="dim opt">{{ row.model }}</td>
+      <td data-label="mAP50-95" class="num"><b>{{ '%.4f'|format(row.map50_95) }}</b></td>
+      <td data-label="mAP/GFLOP" class="num opt">{{ '%.4f'|format(row.map_per_gflop) if row.map_per_gflop else '—' }}</td>
+      <td data-label="GFLOPs" class="num">{{ row.gflops or '—' }}</td>
+      <td data-label="Epochs" class="num opt">{{ row.epochs_done }}</td>
+      <td data-label="Curve">{% if c %}{% set cw = curve_word(c.verdict) %}<span class="state t-{{ cw[1] }}">{{ cw[0] }}</span>{% endif %}</td>
     </tr>
     {% endfor %}
+    </tbody>
   </table>
   </div>
 </div>
@@ -88,8 +109,8 @@
   <h2>Ask about this study</h2>
   {% if assistant_ok %}
   <p class="dim sm" style="margin-top:0">
-    Figures are looked up with the analysis tools, not generated — each answer lists
-    what it called. Questions are limited to model training and analysis. Model: {{ assistant_model }}.
+    The assistant looks every figure up with the analysis tools and lists what it called.
+    It only answers questions about training and results.
   </p>
   <div id="chat"></div>
   <form id="chatform" class="row" style="margin-top:10px;gap:8px">
@@ -113,23 +134,34 @@
   {% endif %}
 </div>
 
-{% if rep.dataset %}
-<div class="panel">
-  <h2>Dataset</h2>
-  <dl class="kv">
-    <dt>archive</dt><dd>{{ rep.dataset.url.rsplit('/', 1)[-1] }}</dd>
-    <dt>source</dt><dd>{{ rep.dataset.source }}</dd>
-    <dt>train / val</dt><dd>{{ rep.dataset.train_images or '—' }} / {{ rep.dataset.val_images or '—' }} images</dd>
-    <dt>classes</dt><dd>{{ rep.dataset.n_classes or '—' }}{% if rep.dataset.class_names %} — {{ rep.dataset.class_names | join(', ') }}{% endif %}</dd>
-    <dt>boxes</dt><dd>{{ rep.dataset.total_boxes or '—' }}{% if rep.dataset.imbalance_ratio %} (imbalance {{ rep.dataset.imbalance_ratio }}×){% endif %}</dd>
-    {% if rep.dataset.box_size_share %}
-    <dt>box sizes</dt><dd>
-      {{ (100 * rep.dataset.box_size_share.small_lt_1pct)|round(0)|int }}% small ·
-      {{ (100 * rep.dataset.box_size_share.medium_1_to_9pct)|round(0)|int }}% medium ·
-      {{ (100 * rep.dataset.box_size_share.large_ge_9pct)|round(0)|int }}% large</dd>
-    {% endif %}
-  </dl>
-</div>
+{% if dataset_row %}
+{% set d = rep.dataset %}
+<section class="panel report-dataset" aria-labelledby="rd-title">
+  <h2 id="rd-title">Dataset</h2>
+  <div class="report-ds">
+    {{ frame(dataset_sample(dataset_row), "Sample image from " ~ dataset_name(dataset_row)) }}
+    <div>
+      <p class="report-ds-name"><a href="/datasets/view">{{ dataset_name(dataset_row) }}</a></p>
+      <dl class="dataset-facts" style="border:0;padding:0;margin:8px 0 12px">
+        <div><dt>Training</dt><dd>{{ '{:,}'.format(d.train_images or 0) }} images</dd></div>
+        <div><dt>Validation</dt><dd>{{ '{:,}'.format(d.val_images or 0) }} images</dd></div>
+        <div><dt>Boxes</dt><dd>{{ '{:,}'.format(d.total_boxes or 0) }}</dd></div>
+        {% if d.imbalance_ratio %}<div><dt>Class imbalance</dt><dd>{{ d.imbalance_ratio }}×</dd></div>{% endif %}
+        {% if d.box_size_share %}<div><dt>Box sizes</dt><dd>{{ (100 * d.box_size_share.small_lt_1pct)|round(0)|int }}% small, {{ (100 * d.box_size_share.medium_1_to_9pct)|round(0)|int }}% medium, {{ (100 * d.box_size_share.large_ge_9pct)|round(0)|int }}% large</dd></div>{% endif %}
+      </dl>
+      {% if d.class_names %}<p class="ds-classes">{% for name in d.class_names[:12] %}<span><i class="sw k{{ loop.index0 % 5 }}"></i>{{ name | truncate(24, true, '…') }}</span>{% endfor %}</p>{% endif %}
+    </div>
+  </div>
+</section>
+<style>
+.report-verdict { font-size:20px; font-weight:600; margin:0; letter-spacing:-.01em; }
+.report-ds { display:grid; grid-template-columns:minmax(0, 320px) minmax(0, 1fr); gap:24px; align-items:start; }
+.report-ds-name { margin:0; font-weight:600; }
+.report-ds-name a { color:var(--fg); }
+.ds-classes { display:flex; flex-wrap:wrap; gap:4px 12px; margin:0; font-size:12px; }
+.ds-classes span { display:inline-flex; align-items:center; gap:5px; }
+@media (max-width:640px) { .report-ds { grid-template-columns:1fr; } }
+</style>
 {% endif %}
 
 {% if assistant_ok %}

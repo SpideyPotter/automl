@@ -86,8 +86,7 @@
   <h2 id="goal-title">Goal</h2>
   <p class="goal-text">{{ goal.goal }}</p>
   {% if goal.candidate %}
-  <p class="dim sm">Dataset chosen from search: {{ goal.candidate.title or goal.candidate.url }}
-    {% if goal.candidate.license %}· {{ goal.candidate.license }}{% endif %}</p>
+  <p class="dim sm">Dataset picked by the agent: {{ goal.candidate.title or goal.candidate.url }}{% if goal.candidate.license %}, licensed {{ goal.candidate.license }}{% endif %}.</p>
   {% endif %}
   {% set gs = goal.status.value %}
   {% if gs == 'waiting_for_dataset' %}
@@ -102,11 +101,17 @@
   {% elif goal.plan %}
     <p>{{ goal.plan.summary }}</p>
     {% if goal.plan.models %}
-    <ul class="goal-plan">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Proposed experiments">
+    <table class="board goal-plan">
+      <thead><tr><th>Model</th><th class="num">Epochs</th><th class="num">Image size</th><th class="num">Batch</th></tr></thead>
+      <tbody>
       {% for m in goal.plan.models %}
-      <li><strong>{{ m.model }}</strong> · {{ m.epochs }} epochs · {{ m.imgsz }}px{% if m.batch %} · batch {{ m.batch }}{% endif %}</li>
+      <tr><td data-label="Model"><b>{{ m.model }}</b></td><td data-label="Epochs" class="num">{{ m.epochs }}</td>
+        <td data-label="Image size" class="num">{{ m.imgsz }} px</td><td data-label="Batch" class="num">{{ m.batch or 'auto' }}</td></tr>
       {% endfor %}
-    </ul>
+      </tbody>
+    </table>
+    </div>
     {% endif %}
     {% if gs == 'ready' and goal.plan.models %}
     <div class="actions">
@@ -123,7 +128,7 @@
 </section>
 <style>
 .goal-text { font-size:15px; margin:0 0 6px; }
-.goal-plan { margin:12px 0; padding-left:18px; }
+.goal-plan { margin:12px 0 16px; max-width:640px; }
 .goal-panel .actions { display:flex; gap:8px; }
 .goal-panel form { margin:0; }
 </style>

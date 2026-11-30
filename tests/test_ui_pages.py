@@ -155,3 +155,38 @@ def test_pages_use_the_new_layout(db, fake_scheduler):
     mon = client.get("/monitoring").text
     assert "Training now" in mon and "Failures in the last 7 days" in mon
     assert "Datasets" in client.get("/datasets/view").text
+
+
+# ---- report and new study -------------------------------------------------------------
+def test_report_groups_repeated_findings(db):
+    from automl.analysis import report
+
+    study = seed(models=())
+    _runs(study, [(RunState.failed, QUOTA, None, None)] * 3 + [(RunState.failed, "[Errno 28] No space left", None, None)])
+    rep = report.build(study)
+    titles = [f.title for f in rep.of("caution") if "failed" in f.title]
+    assert titles == ["3 runs failed", "m-3 failed"]
+    quota = next(f for f in rep.of("caution") if f.title == "3 runs failed")
+    assert "GPU quota was full" in quota.detail and "m-0, m-1, m-2" in quota.detail
+    assert "exceeded quota" not in quota.detail  # the raw Kubernetes text stays on the run page
+
+
+def test_report_page_renders_chart_and_plain_words(db, fake_scheduler):
+    study = seed(models=())
+    _runs(study, [(RunState.succeeded, None, 0.80, 6.5), (RunState.succeeded, None, 0.85, 110)])
+    page = TestClient(app).get(f"/studies/{study}/report/view").text
+    assert "mAP50-95 against GFLOPs" in page and "Learning curve" in page
+    assert "None of it is written by the assistant" in page
+    assert view.curve_word("overfitting") == ("Got worse later", "bad")
+
+
+def test_new_study_can_reuse_a_dataset_from_its_picture(db, fake_scheduler):
+    seed(models=())
+    with session() as s:
+        ds = s.exec(service.select(Dataset)).first()
+    client = TestClient(app)
+    page = client.get("/studies/new").text
+    assert 'name="dataset_id" value=""' in page and f'name="dataset_id" value="{ds.id}"' in page
+    r = client.post("/ui/studies", data={"name": "reuse", "dataset_id": str(ds.id), "dataset_url": ""},
+                    follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("/view")

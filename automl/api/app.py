@@ -892,6 +892,12 @@ def ui_add_experiments(
     return RedirectResponse(f"/studies/{study_id}/view", status_code=303)
 
 
+def _study_dataset(study_id: int):
+    with session() as s:
+        study = s.get(Study, study_id)
+        return s.get(Dataset, study.dataset_id) if study else None
+
+
 @app.get("/studies/{study_id}/report/view", response_class=HTMLResponse)
 def report_view(request: Request, study_id: int):
     try:
@@ -904,6 +910,7 @@ def report_view(request: Request, study_id: int):
         "report.html",
         {
             "rep": rep,
+            "dataset_row": _study_dataset(study_id),
             "health": healthz(),
             "nav": "studies",
             "assistant_ok": ok,

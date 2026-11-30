@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import re
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import unquote, urlparse
 
@@ -111,6 +112,7 @@ def tradeoff_chart(rows: list[Any], width: int = 640, height: int = 260) -> dict
     """
     # A run that scored exactly 0 detected nothing (a broken run, not a data
     # point); plotting it would stretch the axis and flatten every real one.
+    rows = [r if hasattr(r, "map50_95") else SimpleNamespace(**r) for r in rows]
     pts = [r for r in rows if r.map50_95 and r.gflops]
     if len(pts) < 2:
         return None
@@ -224,9 +226,23 @@ def dataset_name(dataset: Any) -> str:
     return f"dataset {getattr(dataset, 'id', '')}".strip()
 
 
+CURVE_WORDS = {
+    "still_improving": ("Still improving", "run"),
+    "improving_slowly": ("Improving slowly", "wait"),
+    "plateaued": ("Levelled off", "ok"),
+    "overfitting": ("Got worse later", "bad"),
+    "too_short": ("Too short to tell", "off"),
+    "unknown": ("Not enough data", "off"),
+}
+
+
+def curve_word(verdict: str | None) -> tuple[str, str]:
+    return CURVE_WORDS.get(verdict or "unknown", ((verdict or "").replace("_", " ").capitalize(), "off"))
+
+
 def register(env) -> None:
     from automl.web.samples import sample
 
-    env.globals.update(dataset_sample=sample, dataset_problem=dataset_problem, dataset_name=dataset_name, run_word=run_word, run_tone=run_tone, dataset_word=dataset_word,
+    env.globals.update(dataset_sample=sample, curve_word=curve_word, dataset_problem=dataset_problem, dataset_name=dataset_name, run_word=run_word, run_tone=run_tone, dataset_word=dataset_word,
                        study_phase=study_phase, failure_groups=failure_groups,
                        tradeoff_chart=tradeoff_chart, ACTIVE=ACTIVE)

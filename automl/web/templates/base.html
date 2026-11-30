@@ -130,6 +130,9 @@ tr:hover td { background:color-mix(in srgb,var(--panel2) 65%,transparent); }
   font-weight:600; color:#111827; white-space:nowrap; max-width:60%; overflow:hidden; text-overflow:ellipsis; }
 .tag-on.k0 { background:var(--k0); } .tag-on.k1 { background:var(--k1); } .tag-on.k2 { background:var(--k2); }
 .tag-on.k3 { background:var(--k3); } .tag-on.k4 { background:var(--k4); }
+.sw { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:2px; flex-shrink:0; }
+.sw.k0 { background:var(--k0); } .sw.k1 { background:var(--k1); } .sw.k2 { background:var(--k2); }
+.sw.k3 { background:var(--k3); } .sw.k4 { background:var(--k4); }
 .frame-sm { aspect-ratio:16 / 10; width:112px; flex-shrink:0; }
 .frame-sm .boxes rect { stroke-width:1.5; }
 .frame-empty { display:grid; place-items:center; color:#a1a9b5; font-size:11px; text-align:center; padding:4px; }
@@ -247,9 +250,12 @@ pre.log { background:#12151a; color:#d1d7e0; padding:18px; height:380px; overflo
 .chip { color:var(--dim); font-size:12px; border:0; border-bottom:1px solid var(--line); padding:5px 0; }
 .chip:hover { color:var(--accent); text-decoration:none; border-color:var(--accent); }
 @media (max-width:760px) {
-  header { gap:20px; padding:0 20px; }
-  header nav { gap:20px; }
-  header .meta { width:100%; margin:0; padding-bottom:12px; }
+  /* Brand and GPU state share the top line; the nav gets its own row. */
+  header { gap:0 20px; padding:0 20px; }
+  header .brand { padding:14px 0 6px; }
+  header .meta { order:2; margin-left:auto; padding:14px 0 6px; }
+  header nav { order:3; width:100%; gap:20px; min-height:40px; overflow-x:auto; }
+  header .who { order:4; margin:0 0 8px; }
   main { padding:28px 20px 48px; }
   .page-header { gap:16px; margin-bottom:24px; }
   .page-title,h1.page-title { font-size:25px; }

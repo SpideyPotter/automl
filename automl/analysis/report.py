@@ -10,6 +10,7 @@ each one are stated in the text rather than hidden.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -160,27 +161,43 @@ def _efficiency(rep: Report) -> None:
     )
 
 
+def _names(rows: list[dict[str, Any]], limit: int = 6) -> str:
+    names = [r["name"] for r in rows]
+    shown = ", ".join(names[:limit])
+    return shown + (f" and {len(names) - limit} more" if len(names) > limit else "")
+
+
 def _convergence_findings(rep: Report) -> None:
+    """One finding per verdict, not per run: eleven copies of the same
+    sentence bury the one that differs."""
+    improving, regressed = [], []
     for row in rep.leaderboard:
         c = rep.convergence.get(row["run_id"])
         if not c or c.verdict in ("unknown", "too_short"):
             continue
         if c.verdict == "still_improving":
-            rep.findings.append(
-                Finding(
-                    "finding",
-                    f"{row['name']} had not finished learning",
-                    f"{c.detail}. Its {row['map50_95']:.4f} is a floor, not a ceiling.",
-                )
-            )
+            improving.append((row, c))
         elif c.verdict == "overfitting":
-            rep.findings.append(
-                Finding(
-                    "finding",
-                    f"{row['name']} peaked then regressed",
-                    c.detail + ".",
-                )
-            )
+            regressed.append((row, c))
+    if len(improving) == 1:
+        row, c = improving[0]
+        rep.findings.append(Finding(
+            "finding", f"{row['name']} had not finished learning",
+            f"{c.detail}. Its {row['map50_95']:.4f} is a floor, not a ceiling.",
+        ))
+    elif improving:
+        rows = [r for r, _ in improving]
+        gains = [float(m.group(1)) for _, c in improving
+                 if (m := re.search(r"gained \+([0-9.]+)", c.detail or ""))]
+        spread = (f" They gained +{min(gains):.4f} to +{max(gains):.4f} mAP50-95 over their last epochs."
+                  if gains else "")
+        rep.findings.append(Finding(
+            "finding", f"{len(rows)} runs had not finished learning",
+            f"{_names(rows)} peaked at or near their last epoch, so more epochs would likely raise "
+            f"their scores.{spread} Treat their numbers as floors, not ceilings.",
+        ))
+    for row, c in regressed:
+        rep.findings.append(Finding("finding", f"{row['name']} peaked then regressed", c.detail + "."))
 
 
 def _ranking_confounded(rep: Report) -> None:
@@ -332,10 +349,23 @@ def _dataset_cautions(rep: Report) -> None:
 
 
 def _failures(rep: Report) -> None:
+    """Failed runs grouped by cause, in the words the study page uses."""
+    from automl.core.failures import classify, summarise
+
+    groups: dict[str, dict[str, Any]] = {}
     for f in rep.state.get("failures", []):
-        rep.findings.append(
-            Finding("caution", f"{f['name']} failed", f["error"] or "no error recorded")
-        )
+        d = classify(f["error"])
+        key = d.kind if d else (summarise(f["error"]) or "unknown")
+        g = groups.setdefault(key, {"message": d.message if d else (summarise(f["error"]) or "no error recorded"),
+                                    "hint": d.hint if d else None, "rows": []})
+        g["rows"].append(f)
+    for g in sorted(groups.values(), key=lambda g: -len(g["rows"])):
+        n = len(g["rows"])
+        title = f"{g['rows'][0]['name']} failed" if n == 1 else f"{n} runs failed"
+        detail = f"{g['message']}." + (f" {g['hint']}" if g["hint"] else "")
+        if n > 1:
+            detail += f" Runs: {_names(g['rows'])}."
+        rep.findings.append(Finding("caution", title, detail))
 
 
 def _next_steps(rep: Report) -> None:

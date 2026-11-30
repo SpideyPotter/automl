@@ -1,37 +1,63 @@
 {% extends "base.html" %}
 {% block title %}New study · AutoMl{% endblock %}
 {% block body %}
-<div class="breadcrumb"><a href="/">← Studies</a></div>
-<div style="max-width:640px">
+{% from "_sample.html" import frame %}
+<div class="new-study">
+  <p class="study-kicker"><a href="/">Studies</a></p>
   <h1 class="page-title">New study</h1>
-  <p class="page-description" style="margin-bottom:32px">
-    A study holds one dataset. You pick models afterwards, so every experiment in the
-    study shares a single download.
-  </p>
-  <p class="dim" style="margin:-16px 0 24px">No dataset yet? <a href="/agent">Tell the agent what you want to detect</a>
-    and it will find one.</p>
-  {% if error %}<div class="err" style="margin-bottom:10px">{{ error }}</div>{% endif %}
-  <form method="post" action="/ui/studies">
+  <p class="page-description">A study is one dataset and the models you train on it. You add models after it's created.
+    No dataset yet? <a href="/agent">Ask the agent to find one</a>.</p>
+  {% if error %}<p class="err">{{ error }}</p>{% endif %}
+  <form method="post" action="/ui/studies" class="new-study-form">
     <label>Study name
-      <input name="name" required autofocus placeholder="african-wildlife baseline"
-             value="{{ form.name if form else '' }}">
+      <input name="name" required autofocus placeholder="wildlife baseline" value="{{ form.name if form else '' }}">
     </label>
-    <label>Dataset URL <span class="dim">(zip or tar archive, Roboflow, HuggingFace, Google Drive)</span>
-      <input name="dataset_url" placeholder="https://example.com/dataset.zip"
-             value="{{ form.dataset_url if form else '' }}">
-    </label>
-    {% if datasets %}
-    <label>…or reuse a dataset already downloaded
-      <select name="dataset_id">
-        <option value="">— download a new one —</option>
+    <fieldset class="ds-choice">
+      <legend>Dataset</legend>
+      <label class="ds-option ds-link">
+        <input type="radio" name="dataset_id" value="" checked>
+        <span class="ds-option-text"><b>Paste a link</b>
+          <span class="dim sm">A zip or tar archive, a Roboflow version, a Hugging Face dataset, or a Google Drive file.</span></span>
+      </label>
+      <div class="ds-url">
+        <input name="dataset_url" type="url" placeholder="https://universe.roboflow.com/workspace/project/dataset/3"
+               value="{{ form.dataset_url if form else '' }}" aria-label="Dataset link">
+      </div>
+      {% if datasets %}
+      <p class="ds-or dim sm">Or use one already downloaded</p>
+      <div class="ds-pick">
         {% for d in datasets %}
-          <option value="{{ d.id }}">#{{ d.id }} · {{ d.url.rsplit('/', 1)[-1] }}
-            {% if d.n_classes %}· {{ d.n_classes }} classes{% endif %}</option>
+        <label class="ds-tile">
+          <input type="radio" name="dataset_id" value="{{ d.id }}">
+          {{ frame(dataset_sample(d), "", size="", labels=false) }}
+          <span class="ds-tile-name">{{ dataset_name(d) }}</span>
+          <span class="dim sm">{{ d.n_classes }} class{{ '' if d.n_classes == 1 else 'es' }}, {{ '{:,}'.format((d.stats or {}).get('splits', {}).get('train', {}).get('images', 0)) }} training images</span>
+        </label>
         {% endfor %}
-      </select>
-    </label>
-    {% endif %}
+      </div>
+      {% endif %}
+    </fieldset>
     <div class="actions"><button type="submit">Create study</button><a class="ghost" href="/">Cancel</a></div>
   </form>
 </div>
+<style>
+.new-study { max-width:760px; }
+.new-study .page-description { margin-bottom:28px; }
+.ds-choice { border:0; padding:0; margin:8px 0 24px; min-width:0; }
+.ds-choice legend { font-size:13px; font-weight:600; margin-bottom:10px; }
+.ds-option { display:flex; gap:12px; align-items:flex-start; cursor:pointer; }
+.ds-option input, .ds-tile input { width:auto; margin-top:3px; }
+.ds-option-text { display:flex; flex-direction:column; gap:2px; }
+.ds-url { margin:10px 0 0 28px; }
+.ds-choice:has(.ds-tile input:checked) .ds-url { opacity:.4; }
+.ds-or { margin:24px 0 10px; }
+.ds-pick { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:16px; }
+.ds-tile { position:relative; display:flex; flex-direction:column; gap:4px; cursor:pointer; padding:6px;
+  border:2px solid transparent; border-radius:4px; }
+.ds-tile input { position:absolute; opacity:0; pointer-events:none; }
+.ds-tile:hover { border-color:var(--line); }
+.ds-tile:has(input:checked) { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 5%,var(--bg)); }
+.ds-tile:has(input:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.ds-tile-name { font-size:13px; font-weight:600; overflow-wrap:anywhere; margin-top:4px; }
+</style>
 {% endblock %}
