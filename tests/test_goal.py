@@ -385,3 +385,18 @@ def test_recent_goals_on_the_agent_page(db, quiet, fake_scheduler):
                                                  candidate={"url": "https://x.example/t.zip"}))
     page = TestClient(app).get("/agent").text
     assert "Your goals" in page and "find ripe tomatoes" in page and "Downloading the dataset" in page
+
+
+def test_queueing_an_old_plan_lowers_a_batch_too_big_for_the_gpu(db, quiet, monkeypatch):
+    from automl.core.schemas import ModelConfig
+    # A plan saved before the planner capped batches.
+    monkeypatch.setattr(experiments, "prepare", lambda ds, g: experiments.ExperimentPlan(
+        summary="s", models=[ModelConfig(model="rtdetr-l.pt", batch=16)]))
+    queued = []
+    monkeypatch.setattr(service, "add_experiments", lambda sid, models: queued.extend(models) or [])
+    study = goal_agent.create(goal_agent.GoalStudyCreate(
+        goal="drones", candidate={"url": "https://x.example/d.zip"}))
+    _set_dataset(study.id, DatasetStatus.ready)
+    goal_agent._plan(study.id)
+    goal_agent.queue(study.id)
+    assert [m.batch for m in queued] == [2]

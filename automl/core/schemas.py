@@ -104,19 +104,23 @@ class ModelConfig(BaseModel):
             raise ValueError("RT-DETR requires imgsz >= 128 for its default 300 detection queries")
         return self
 
+    def default_batch(self, profile) -> int:
+        """The batch this model trains at on the profile's GPU.
+
+        RT-DETR and the Torchvision detectors need far more memory per image
+        than YOLO, so they stay at 2; YOLO goes by its scale letter.
+        """
+        if self.engine in ("torchvision", "generated") or model_family(self.model) == "rtdetr":
+            return 2
+        return profile.default_batch(self.model)
+
     def resolved(self, profile) -> dict[str, Any]:
         """Resolve shared controls before passing options to the selected engine."""
         out = dict(self.args)
         out.update(
             epochs=self.epochs,
             imgsz=self.imgsz,
-            batch=self.batch
-            if self.batch is not None
-            else (
-                2
-                if self.engine in ("torchvision", "generated") or model_family(self.model) == "rtdetr"
-                else profile.default_batch(self.model)
-            ),
+            batch=self.batch if self.batch is not None else self.default_batch(profile),
             pretrained=self.pretrained,
         )
         if self.engine in ("torchvision", "generated"):

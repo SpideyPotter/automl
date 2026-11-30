@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlmodel import select
 
 from automl.analysis import assistant
+from automl.core.config import get_settings
 from automl.core.db import Dataset, DatasetStatus, GoalStatus, Study, StudyGoal, session, utcnow
 from automl.core.schemas import DatasetCreate, ModelConfig, StudyCreate
 
@@ -155,7 +156,11 @@ def queue(study_id: int) -> list:
         s.commit()
         plan = row.plan
     try:
+        from automl.agents.experiments import cap_batches
+
         models = [ModelConfig.model_validate(m) for m in plan["models"]]
+        # Plans drafted before the limit existed may still carry a batch too big for the GPU.
+        cap_batches(models, get_settings().profile())
         return service.add_experiments(study_id, models)
     except Exception as exc:
         _update(study_id, status=GoalStatus.ready, error=f"could not queue: {exc}")

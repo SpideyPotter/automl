@@ -91,3 +91,19 @@ def test_waits_for_preparation(planning_study, monkeypatch):
         prepare_experiments(planning_study, PlanRequest(goal="Try a detector"))
     assert error.value.status_code == 409
     assert requests == []
+
+
+def test_plan_lowers_a_batch_above_the_model_limit(planning_study, monkeypatch):
+    requests = mock_provider(monkeypatch, json.dumps({
+        "summary": "Compare RT-DETR with YOLO.",
+        "models": [
+            {"model": "rtdetr-l.pt", "epochs": 20, "imgsz": 640, "batch": 16},
+            {"model": "yolo11n.pt", "epochs": 20, "imgsz": 640, "batch": 2},
+        ],
+    }))
+    plan = prepare_experiments(planning_study, PlanRequest(goal="Compare RT-DETR and YOLO"))
+    assert [m.batch for m in plan.models] == [2, 2]  # lowered; a smaller batch is kept
+    assert "rtdetr-l.pt lowered from 16 to 2" in plan.summary
+    context = json.loads(requests[0]["messages"][1]["content"])
+    assert context["max_batch"]["rtdetr-l.pt"] == 2
+    assert context["max_batch"]["yolo11n.pt"] == 4

@@ -82,12 +82,16 @@ def prepare(dataset: Dataset, goal: str) -> ExperimentPlan:
         "models": supported_models(),
         "goal": goal,
     }
+    profile = settings.profile()
+    context["max_batch"] = {m: _max_batch(m, profile) for m in context["models"]}
     system = (
         "Prepare a small object detection experiment plan for the supplied dataset. "
         "Use only the supplied model IDs. Respect the user's experiment count and settings "
         "within the supported limits. Explain the choices briefly. For comparisons, use "
         "comparable training settings unless the user asks to vary them. RT-DETR needs an "
         "image size of at least 128. Assume pretrained weights. Do not estimate GPU runtime. "
+        "max_batch is the largest batch each model fits in GPU memory; never exceed it, and "
+        "leave batch out to use that value. "
         "Return one JSON object with summary (a string) and models (an array of at most "
         f"{MAX_EXPERIMENTS} objects with model, epochs, imgsz, and optional batch). "
         "If the goal cannot be met with these models or settings, return an empty models "
@@ -105,12 +109,37 @@ def prepare(dataset: Dataset, goal: str) -> ExperimentPlan:
     try:
         proposal = Proposal.model_validate_json(content or "")
         models = [ModelConfig.model_validate(item.model_dump()) for item in proposal.models]
-        if models:
-            profile = settings.profile()
-            for model in models:
-                model.batch = model.resolved(profile)["batch"]
+        lowered = cap_batches(models, profile)
     except ValueError as exc:
         raise assistant.AssistantUnavailable(
             "The provider returned an invalid experiment plan. Try a more specific goal."
         ) from exc
-    return ExperimentPlan(summary=proposal.summary, models=models)
+    summary = proposal.summary
+    if lowered:
+        summary += " " + "; ".join(lowered) + "."
+    return ExperimentPlan(summary=summary, models=models)
+
+
+def _max_batch(model: str, profile) -> int | None:
+    try:
+        return ModelConfig(model=model).default_batch(profile)
+    except ValueError:
+        return None
+
+
+def cap_batches(models: list[ModelConfig], profile) -> list[str]:
+    """Fill in missing batches and lower any above the model's GPU limit.
+
+    The profile's batch defaults are the largest batches known to fit on the
+    GPU slice, so a proposal above one would run out of memory. Returns a
+    note for each batch lowered, so the plan says what changed.
+    """
+    notes = []
+    for model in models:
+        limit = model.default_batch(profile)
+        if model.batch is not None and model.batch > limit:
+            notes.append(f"Batch for {model.model} lowered from {model.batch} to {limit} to fit the GPU")
+            model.batch = limit
+        elif model.batch is None:
+            model.batch = limit
+    return notes
